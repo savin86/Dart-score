@@ -1,0 +1,1 @@
+{ "name": "dart-score", "private": true, "type": "module", "scripts": { "test": "node --test" } }

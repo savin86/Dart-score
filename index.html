@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Darts">
+<meta name="theme-color" content="#0f2a1f">
+<title>Dart Score</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1 id="title">Dart Score</h1></header>
+<main>
+  <section id="view-games">
+    <ul class="list" id="games"></ul>
+  </section>
+
+  <section id="view-players" hidden>
+    <form id="add-form">
+      <label for="new-name">Player name</label>
+      <div class="row">
+        <input id="new-name" maxlength="16" autocomplete="off" required>
+        <button type="submit">Add</button>
+      </div>
+    </form>
+    <p id="player-note" class="note" role="status"></p>
+    <ul class="list" id="players"></ul>
+  </section>
+
+  <section id="view-settings" hidden>
+    <div class="card">
+      <h2>Cricket</h2>
+      <label class="check"><input type="checkbox" id="cricketPoints"> Count points</label>
+    </div>
+    <div class="card">
+      <h2>Killer</h2>
+      <label for="killerLives">Lives</label>
+      <select id="killerLives"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+      <label class="check"><input type="checkbox" id="killerSelfHit"> Own double removes a life</label>
+    </div>
+    <div class="card">
+      <h2>App</h2>
+      <p id="version"></p>
+      <p id="offline" class="note">Offline copy: not ready</p>
+      <button type="button" id="update" hidden>Update the app</button>
+    </div>
+  </section>
+</main>
+<nav>
+  <button type="button" data-view="games" aria-current="page">Games</button>
+  <button type="button" data-view="players">Players</button>
+  <button type="button" data-view="settings">Settings</button>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>
