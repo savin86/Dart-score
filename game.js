@@ -3,6 +3,14 @@ import { replay, label, value } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
+import { suggest } from './finish.js';
+import { say, hush } from './device.js';
+
+// The best finish in 301 and 501 for the player who throws, or null.
+function finish(g) {
+  if (g.winner !== null) return null;
+  return suggest(g.left[g.current], 3 - g.turn.length, game.players[g.current].doubleOut);
+}
 
 // Each game has its own saved game, so one game does not replace a different game.
 const MODES = {
@@ -14,8 +22,11 @@ const MODES = {
     score: (g, i) => g.left[i],
     total: g => g.turn.reduce((sum, d) => sum + value(d), 0),
     result: last => last.bust ? 'BUST' : last.score,
-    prompt: () => 'throw',
-    targets: () => null,
+    prompt: g => finish(g) ? `finish with ${finish(g).map(label).join(', ')}` : 'throw',
+    targets: g => finish(g)?.slice(0, 1) ?? null,
+    hint: finish,
+    sayResult: last => last.bust ? 'Bust' : last.score || 'No score',
+    sayNext: g => finish(g) ? `You need ${g.left[g.current]}` : '',
   },
   clock: {
     title: 'Around the Clock',
@@ -26,7 +37,8 @@ const MODES = {
     total: g => `+${g.hits}`,
     result: last => last.hits === 1 ? '1 hit' : `${last.hits} hits`,
     prompt: g => `hit ${targetLabel(g.steps[g.current])}`,
-    targets: g => [target(g.steps[g.current])],
+    targets: g => [{ n: target(g.steps[g.current]) }],
+    sayNext: g => `Hit ${targetLabel(g.steps[g.current])}`,
   },
   cricket: {
     title: 'Cricket',
@@ -40,7 +52,7 @@ const MODES = {
     total: g => `+${g.hits}`,
     result: last => `${last.hits} ${last.hits === 1 ? 'mark' : 'marks'}${last.scored ? `, ${last.scored} points` : ''}`,
     prompt: () => 'throw',
-    targets: g => g.useful,
+    targets: g => g.useful.map(n => ({ n })),
   },
   killer: {
     title: 'Killer',
@@ -62,8 +74,8 @@ const MODES = {
       return parts.join(', ') || 'no hit';
     },
     prompt: g => g.killer[g.current] ? 'hit a bright double' : `hit D${g.useful[0]}`,
-    targets: g => g.useful,
-    targetRing: 2,
+    targets: g => g.useful.map(n => ({ n, m: 2 })),
+    sayNext: g => g.killer[g.current] ? '' : `Hit double ${g.useful[0]}`,
   },
 };
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
@@ -72,6 +84,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 let mode = MODES.x01;
 let game = null;
 let show;
+let settings;
 
 function load() {
   try {
@@ -121,6 +134,18 @@ function add(dart) {
   game.darts.push(dart);
   store();
   draw();
+  if (settings.speech) announce();
+}
+
+// Speak at the end of each turn, and when a player wins.
+function announce() {
+  const g = mode.replay(game.players, game.darts, game.options);
+  if (g.winner !== null) say(`${game.players[g.winner].name} wins!`);
+  else if (g.last && !g.turn.length) {
+    const result = String((mode.sayResult ?? mode.result)(g.last)).toLowerCase();
+    const next = game.players.length > 1 ? `Next: ${game.players[g.current].name}.` : '';
+    say([`${result}.`, next, mode.sayNext?.(g)].filter(Boolean).join(' '));
+  }
 }
 
 function span(className, textContent) {
@@ -183,7 +208,12 @@ function drawMarks(g) {
 function draw() {
   const g = mode.replay(game.players, game.darts, game.options);
   $('scores').replaceChildren(...(mode.drawScores ?? drawBoxes)(g));
-  $('slots').replaceChildren(...[0, 1, 2].map(i => span('slot', g.turn[i] ? label(g.turn[i]) : '–')),
+  const hint = mode.hint?.(g) ?? [];
+  $('slots').replaceChildren(...[0, 1, 2].map(i => {
+    if (g.turn[i]) return span('slot', label(g.turn[i]));
+    const next = hint[i - g.turn.length];
+    return span(next ? 'slot hint' : 'slot', next ? label(next) : '–');
+  }),
     span('total', mode.total(g)));
   const name = game.players[g.current].name;
   let message = `${name}: ${mode.prompt(g)}`;
@@ -196,7 +226,7 @@ function draw() {
   // Make the targets bright when the game has them.
   const aim = g.winner === null ? mode.targets(g) : null;
   $('board').classList.toggle('aim', aim !== null);
-  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.includes(Number(path.dataset.n)) && (!mode.targetRing || Number(path.dataset.m) === mode.targetRing)));
+  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.some(t => t.n === Number(path.dataset.n) && (!t.m || t.m === Number(path.dataset.m)))));
   $('miss').disabled = g.winner !== null;
   $('again').hidden = g.winner === null;
   $('undo').disabled = !game.darts.length;
@@ -204,6 +234,7 @@ function draw() {
 
 export function initGames(state, showView) {
   show = showView;
+  settings = state.settings;
   drawBoard();
 
   const listPlayers = () => {
@@ -264,7 +295,7 @@ export function initGames(state, showView) {
   });
   $('resume').addEventListener('click', () => { draw(); show('game', mode.title); });
   $('miss').addEventListener('click', () => add({ n: 0, m: 1 }));
-  $('undo').addEventListener('click', () => { game.darts.pop(); store(); draw(); });
+  $('undo').addEventListener('click', () => { hush(); game.darts.pop(); store(); draw(); });
   $('again').addEventListener('click', () => { game.darts = []; game.players.push(game.players.shift()); store(); draw(); });
-  $('leave').addEventListener('click', () => show('games'));
+  $('leave').addEventListener('click', () => { hush(); show('games'); });
 }

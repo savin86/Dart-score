@@ -15,7 +15,7 @@ The owner reviews each stage. Write all text in Simplified Technical English, fo
 - No real names in the code (public repository).
 
 ## Stages
-0 GitHub (done) · 1 foundation (done) · 2 301/501 (version 0.2.0) · 3 Around the Clock (version 0.3.0) · 4 Cricket (version 0.4.0) · 5 Killer (version 0.5.0) · 6 suggestions and speech · 7 history and statistics · 8 family test.
+0 GitHub (done) · 1 foundation (done) · 2 301/501 (version 0.2.0) · 3 Around the Clock (version 0.3.0) · 4 Cricket (version 0.4.0) · 5 Killer (version 0.5.0) · 6 suggestions and speech (version 0.6.0) · 7 history and statistics · 8 family test.
 
 ## Release rule
 Change the version in `app.js` and `sw.js`, and add new files to the list in `sw.js`.

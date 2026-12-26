@@ -1,7 +1,8 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
 import { initGames } from './game.js';
+import { say, hush, stayAwake, canStayAwake } from './device.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -57,12 +58,15 @@ $('add-form').addEventListener('submit', event => {
 drawPlayers();
 
 // Settings
-for (const id of ['cricketPoints', 'killerSelfHit']) {
+for (const id of ['cricketPoints', 'killerSelfHit', 'speech', 'keepAwake']) {
   $(id).checked = state.settings[id];
   $(id).addEventListener('change', () => { state.settings[id] = $(id).checked; save(); });
 }
 $('killerLives').value = state.settings.killerLives;
 $('killerLives').addEventListener('change', () => { state.settings.killerLives = Number($('killerLives').value); save(); });
+// Speak immediately, so the user hears that the switch operates.
+$('speech').addEventListener('change', () => { if ($('speech').checked) say('Speech is on'); else hush(); });
+if (!canStayAwake) $('awake-note').textContent = 'This iPhone software cannot keep the screen on.';
 $('version').textContent = `Version ${VERSION}`;
 
 // Navigation
@@ -77,6 +81,7 @@ function show(view, title = titles[view]) {
   $('leave').hidden = view !== 'game';
   document.body.classList.toggle('playing', view === 'game');
   $('title').textContent = title;
+  stayAwake(view === 'game' && state.settings.keepAwake);
   window.scrollTo(0, 0);
 }
 for (const button of document.querySelectorAll('nav button')) button.addEventListener('click', () => show(button.dataset.view));

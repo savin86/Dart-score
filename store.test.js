@@ -23,5 +23,7 @@ test('saved data reads back unchanged', () => {
   s.players[0].start = 101;
   s.players[0].doubleOut = true;
   s.settings.killerLives = 5;
+  s.settings.speech = false;
+  s.settings.keepAwake = false;
   assert.deepEqual(parse(JSON.stringify(s)), s);
 });

@@ -65,3 +65,6 @@ button.wide { width:100%; margin-top:8px; }
 .pick-number { display:flex; align-items:center; gap:8px; }
 .pick-number .check { flex:1; min-width:0; }
 .pick-number select { width:84px; }
+
+/* Finish suggestion in the empty dart boxes */
+.slot.hint { border-style:dashed; border-color:var(--green); color:var(--mute); font-style:italic; }
