@@ -1,24 +1,50 @@
-// Game screens for 301 and 501.
+// Game screens for all games.
 import { replay, label, value } from './rules.js';
+import { replayClock, target, targetLabel } from './clock.js';
 
-const GAME_KEY = 'dart-score:game';
+// Each game has its own saved game, so one game does not replace a different game.
+const MODES = {
+  x01: {
+    title: '301 and 501',
+    key: 'dart-score:game',
+    replay,
+    about: p => `${p.name}: ${p.start}, ${p.doubleOut ? 'double to finish' : 'any finish'}`,
+    score: (g, i) => g.left[i],
+    total: g => g.turn.reduce((sum, d) => sum + value(d), 0),
+    result: last => last.bust ? 'BUST' : last.score,
+    prompt: () => 'throw',
+    target: () => null,
+  },
+  clock: {
+    title: 'Around the Clock',
+    key: 'dart-score:game:clock',
+    replay: replayClock,
+    about: p => p.name,
+    score: (g, i) => targetLabel(g.steps[i]),
+    total: g => `+${g.hits}`,
+    result: last => last.hits === 1 ? '1 hit' : `${last.hits} hits`,
+    prompt: g => `hit ${targetLabel(g.steps[g.current])}`,
+    target: g => target(g.steps[g.current]),
+  },
+};
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
+let mode = MODES.x01;
 let game = null;
 let show;
 
 function load() {
   try {
-    const g = JSON.parse(localStorage.getItem(GAME_KEY));
+    const g = JSON.parse(localStorage.getItem(mode.key));
     if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return g;
   } catch {}
   return null;
 }
 function store() {
   try {
-    if (game) localStorage.setItem(GAME_KEY, JSON.stringify(game));
-    else localStorage.removeItem(GAME_KEY);
+    if (game) localStorage.setItem(mode.key, JSON.stringify(game));
+    else localStorage.removeItem(mode.key);
   } catch {}
 }
 
@@ -33,7 +59,7 @@ function svg(tag, attrs, text) {
 function drawBoard() {
   const point = (r, deg) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)].join(' ');
   const segment = (dart, d, fill) => {
-    const path = svg('path', { d, fill, stroke: '#d9d3c6', 'stroke-width': 1.5, role: 'button', 'aria-label': label(dart) });
+    const path = svg('path', { d, fill, stroke: '#d9d3c6', 'stroke-width': 1.5, 'data-n': dart.n, role: 'button', 'aria-label': label(dart) });
     path.addEventListener('click', () => add(dart));
     $('board').append(path);
   };
@@ -52,7 +78,7 @@ function drawBoard() {
 }
 
 function add(dart) {
-  if (!game || replay(game.players, game.darts).winner !== null) return;
+  if (!game || mode.replay(game.players, game.darts).winner !== null) return;
   game.darts.push(dart);
   store();
   draw();
@@ -63,22 +89,26 @@ function span(className, textContent) {
 }
 
 function draw() {
-  const g = replay(game.players, game.darts);
+  const g = mode.replay(game.players, game.darts);
   $('scores').replaceChildren(...game.players.map((p, i) => {
     const box = span(i === (g.winner ?? g.current) ? 'score active' : 'score', '');
-    box.append(span('name', p.name), span('left', g.left[i]));
+    box.append(span('name', p.name), span('left', mode.score(g, i)));
     return box;
   }));
   $('slots').replaceChildren(...[0, 1, 2].map(i => span('slot', g.turn[i] ? label(g.turn[i]) : '–')),
-    span('total', g.turn.reduce((sum, d) => sum + value(d), 0)));
+    span('total', mode.total(g)));
   const name = game.players[g.current].name;
-  let message = `${name}: throw`;
+  let message = `${name}: ${mode.prompt(g)}`;
   if (g.winner !== null) message = `${game.players[g.winner].name} wins!`;
   else if (g.last && !g.turn.length) {
     const who = game.players[g.last.player].name;
-    message = `${who}: ${g.last.bust ? 'BUST' : g.last.score} (${g.last.darts.map(label).join(', ')}). Next: ${name}`;
+    message = `${who}: ${mode.result(g.last)} (${g.last.darts.map(label).join(', ')}). Next: ${name}`;
   }
   $('message').textContent = message;
+  // Make the target bright when the game has one.
+  const aim = g.winner === null ? mode.target(g) : null;
+  $('board').classList.toggle('aim', aim !== null);
+  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Number(path.dataset.n) === aim);
   $('miss').disabled = g.winner !== null;
   $('again').hidden = g.winner === null;
   $('undo').disabled = !game.darts.length;
@@ -87,14 +117,13 @@ function draw() {
 export function initGames(state, showView) {
   show = showView;
   drawBoard();
-  game = load();
 
   const listPlayers = () => {
     $('pick').replaceChildren(...state.players.map(p => {
       const row = document.createElement('label');
       row.className = 'check';
       const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: p.id, checked: true });
-      row.append(box, `${p.name}: ${p.start}, ${p.doubleOut ? 'double to finish' : 'any finish'}`);
+      row.append(box, mode.about(p));
       return row;
     }));
     $('start').disabled = !state.players.length;
@@ -103,20 +132,27 @@ export function initGames(state, showView) {
     $('start').textContent = 'Start a new game';
   };
 
-  $('play-x01').addEventListener('click', () => { listPlayers(); show('setup'); });
+  for (const [name, m] of Object.entries(MODES)) {
+    $(`play-${name}`).addEventListener('click', () => {
+      mode = m;
+      game = load();
+      listPlayers();
+      show('setup', mode.title);
+    });
+  }
   $('start').addEventListener('click', () => {
     const ids = [...$('pick').querySelectorAll('input:checked')].map(box => box.value);
     const players = state.players.filter(p => ids.includes(p.id)).map(p => ({ ...p }));
     if (!players.length) { $('setup-note').textContent = 'Select one player or more.'; return; }
     // A second tap is necessary before an unfinished game is replaced.
-    if (game?.darts.length && replay(game.players, game.darts).winner === null && $('start').textContent !== 'Tap again to replace the last game') {
+    if (game?.darts.length && mode.replay(game.players, game.darts).winner === null && $('start').textContent !== 'Tap again to replace the last game') {
       $('start').textContent = 'Tap again to replace the last game';
       return;
     }
     game = { players, darts: [] };
-    store(); draw(); show('game');
+    store(); draw(); show('game', mode.title);
   });
-  $('resume').addEventListener('click', () => { draw(); show('game'); });
+  $('resume').addEventListener('click', () => { draw(); show('game', mode.title); });
   $('miss').addEventListener('click', () => add({ n: 0, m: 1 }));
   $('undo').addEventListener('click', () => { game.darts.pop(); store(); draw(); });
   $('again').addEventListener('click', () => { game.darts = []; game.players.push(game.players.shift()); store(); draw(); });

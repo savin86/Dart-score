@@ -1,7 +1,7 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
 import { initGames } from './game.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -20,7 +20,7 @@ function el(tag, props = {}, ...children) {
 }
 
 // Games
-const games = [['Around the Clock', 3], ['Cricket', 4], ['Killer', 5]];
+const games = [['Cricket', 4], ['Killer', 5]];
 for (const [name, stage] of games) {
   $('games').append(el('li', {}, el('h2', { textContent: name }), el('span', { className: 'note', textContent: `Available in stage ${stage}` })));
 }
@@ -72,8 +72,8 @@ $('killerLives').addEventListener('change', () => { state.settings.killerLives =
 $('version').textContent = `Version ${VERSION}`;
 
 // Navigation
-const titles = { games: 'Dart Score', players: 'Players', settings: 'Settings', setup: '301 and 501', game: '301 and 501' };
-function show(view) {
+const titles = { games: 'Dart Score', players: 'Players', settings: 'Settings', setup: '', game: '' };
+function show(view, title = titles[view]) {
   for (const name of Object.keys(titles)) $(`view-${name}`).hidden = name !== view;
   for (const button of document.querySelectorAll('nav button')) {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
@@ -82,7 +82,7 @@ function show(view) {
   document.querySelector('nav').hidden = view === 'game';
   $('leave').hidden = view !== 'game';
   document.body.classList.toggle('playing', view === 'game');
-  $('title').textContent = titles[view];
+  $('title').textContent = title;
   window.scrollTo(0, 0);
 }
 for (const button of document.querySelectorAll('nav button')) button.addEventListener('click', () => show(button.dataset.view));

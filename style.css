@@ -44,5 +44,6 @@ button.wide { width:100%; margin-top:8px; }
 .total { font-weight:700; border-color:var(--green); }
 #board { display:block; width:100%; max-width:480px; margin:4px auto 0; }
 #board path { cursor:pointer; -webkit-tap-highlight-color:transparent; }
-#board path:active { opacity:.55; }
+#board.aim path:not(.target) { opacity:.35; }
+#board path:active, #board.aim path:active { opacity:.55; }
 .number { fill:var(--ink); font-size:24px; font-weight:700; }
