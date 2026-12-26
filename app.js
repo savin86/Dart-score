@@ -1,7 +1,7 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
 import { initGames } from './game.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -17,12 +17,6 @@ function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
   return node;
-}
-
-// Games
-const games = [['Killer', 5]];
-for (const [name, stage] of games) {
-  $('games').append(el('li', {}, el('h2', { textContent: name }), el('span', { className: 'note', textContent: `Available in stage ${stage}` })));
 }
 
 // Players

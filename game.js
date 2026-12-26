@@ -2,6 +2,7 @@
 import { replay, label, value } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
+import { replayKiller } from './killer.js';
 
 // Each game has its own saved game, so one game does not replace a different game.
 const MODES = {
@@ -41,6 +42,29 @@ const MODES = {
     prompt: () => 'throw',
     targets: g => g.useful,
   },
+  killer: {
+    title: 'Killer',
+    key: 'dart-score:game:killer',
+    replay: replayKiller,
+    minPlayers: 2,
+    numbers: true,
+    options: settings => ({ lives: settings.killerLives, selfHit: settings.killerSelfHit }),
+    note: settings => `Each player must have a different number. Lives: ${settings.killerLives}. Own double removes a life: ${settings.killerSelfHit ? 'on' : 'off'}. You can change the lives and the own-double rule in Settings.`,
+    about: p => p.name,
+    drawScores: drawLives,
+    total: g => g.removed ? `−${g.removed}` : '0',
+    result: last => {
+      const parts = [];
+      if (last.became) parts.push('now a killer');
+      if (last.removed) parts.push(`removed ${last.removed} ${last.removed === 1 ? 'life' : 'lives'}`);
+      if (last.out) parts.push('OUT');
+      else if (last.own) parts.push(`lost ${last.own} ${last.own === 1 ? 'life' : 'lives'}`);
+      return parts.join(', ') || 'no hit';
+    },
+    prompt: g => g.killer[g.current] ? 'hit a bright double' : `hit D${g.useful[0]}`,
+    targets: g => g.useful,
+    targetRing: 2,
+  },
 };
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const $ = id => document.getElementById(id);
@@ -74,7 +98,7 @@ function svg(tag, attrs, text) {
 function drawBoard() {
   const point = (r, deg) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)].join(' ');
   const segment = (dart, d, fill) => {
-    const path = svg('path', { d, fill, stroke: '#d9d3c6', 'stroke-width': 1.5, 'data-n': dart.n, role: 'button', 'aria-label': label(dart) });
+    const path = svg('path', { d, fill, stroke: '#d9d3c6', 'stroke-width': 1.5, 'data-n': dart.n, 'data-m': dart.m, role: 'button', 'aria-label': label(dart) });
     path.addEventListener('click', () => add(dart));
     $('board').append(path);
   };
@@ -107,6 +131,21 @@ function drawBoxes(g) {
   return game.players.map((p, i) => {
     const box = span(i === (g.winner ?? g.current) ? 'score active' : 'score', '');
     box.append(span('name', p.name), span('left', mode.score(g, i)));
+    return box;
+  });
+}
+
+// Killer boxes: number, lives and status.
+function drawLives(g) {
+  return game.players.map((p, i) => {
+    const lives = g.lives[i], total = game.options.lives;
+    const box = span(i === (g.winner ?? g.current) ? 'score active' : 'score', '');
+    box.classList.toggle('out', lives === 0);
+    const dots = span('lives', '●'.repeat(lives) + '○'.repeat(total - lives));
+    dots.setAttribute('role', 'img');
+    dots.setAttribute('aria-label', `${lives} of ${total} lives`);
+    box.append(span('name', p.name), span('left', p.number), dots,
+      span('status', lives === 0 ? 'Out' : g.killer[i] ? 'Killer' : '–'));
     return box;
   });
 }
@@ -157,7 +196,7 @@ function draw() {
   // Make the targets bright when the game has them.
   const aim = g.winner === null ? mode.targets(g) : null;
   $('board').classList.toggle('aim', aim !== null);
-  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.includes(Number(path.dataset.n))));
+  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.includes(Number(path.dataset.n)) && (!mode.targetRing || Number(path.dataset.m) === mode.targetRing)));
   $('miss').disabled = g.winner !== null;
   $('again').hidden = g.winner === null;
   $('undo').disabled = !game.darts.length;
@@ -168,12 +207,23 @@ export function initGames(state, showView) {
   drawBoard();
 
   const listPlayers = () => {
-    $('pick').replaceChildren(...state.players.map(p => {
+    // Random numbers for Killer, different for each player.
+    const random = ORDER.map(n => [Math.random(), n]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
+    $('pick').replaceChildren(...state.players.map((p, i) => {
       const row = document.createElement('label');
       row.className = 'check';
       const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: p.id, checked: true });
       row.append(box, mode.about(p));
-      return row;
+      if (!mode.numbers) return row;
+      const select = document.createElement('select');
+      select.dataset.id = p.id;
+      select.setAttribute('aria-label', `Number for ${p.name}`);
+      select.append(...ORDER.map((_, n) => new Option(n + 1)));
+      select.value = random[i];
+      const line = document.createElement('div');
+      line.className = 'pick-number';
+      line.append(row, select);
+      return line;
     }));
     $('start').disabled = !state.players.length;
     $('setup-note').textContent = state.players.length ? mode.note?.(state.settings) ?? '' : 'Add players first, on the Players screen.';
@@ -192,7 +242,18 @@ export function initGames(state, showView) {
   $('start').addEventListener('click', () => {
     const ids = [...$('pick').querySelectorAll('input:checked')].map(box => box.value);
     const players = state.players.filter(p => ids.includes(p.id)).map(p => ({ ...p }));
-    if (!players.length) { $('setup-note').textContent = 'Select one player or more.'; return; }
+    if (players.length < (mode.minPlayers ?? 1)) {
+      $('setup-note').textContent = mode.minPlayers ? 'Select two players or more.' : 'Select one player or more.';
+      return;
+    }
+    if (mode.numbers) {
+      for (const select of $('pick').querySelectorAll('select')) {
+        const player = players.find(p => p.id === select.dataset.id);
+        if (player) player.number = Number(select.value);
+      }
+      const same = players.find((p, i) => players.findIndex(other => other.number === p.number) !== i);
+      if (same) { $('setup-note').textContent = `Two players have the number ${same.number}. Select a different number.`; return; }
+    }
     // A second tap is necessary before an unfinished game is replaced.
     if (game?.darts.length && mode.replay(game.players, game.darts, game.options).winner === null && $('start').textContent !== 'Tap again to replace the last game') {
       $('start').textContent = 'Tap again to replace the last game';
