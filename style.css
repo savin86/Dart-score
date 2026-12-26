@@ -68,3 +68,10 @@ button.wide { width:100%; margin-top:8px; }
 
 /* Finish suggestion in the empty dart boxes */
 .slot.hint { border-style:dashed; border-color:var(--green); color:var(--mute); font-style:italic; }
+
+/* History */
+dl { display:grid; grid-template-columns:1fr auto; gap:4px 12px; margin:0; }
+dt { color:var(--mute); }
+dd { margin:0; font-weight:600; text-align:right; }
+.result { margin:0; font-weight:600; }
+nav button { padding:8px 4px; }

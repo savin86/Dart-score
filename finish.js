@@ -20,9 +20,17 @@ function anyCost(d) {
 }
 
 // The best darts to get from `left` to 0 with `count` darts or fewer, or null.
+// Keep each answer, because the statistics ask the same questions many times.
+const known = new Map();
 export function suggest(left, count, doubleOut) {
+  const key = `${left} ${count} ${Boolean(doubleOut)}`;
+  if (!known.has(key)) known.set(key, search(left, count, doubleOut));
+  return known.get(key)?.slice() ?? null;
+}
+
+function search(left, count, doubleOut) {
   let best = null, bestCost = Infinity;
-  const search = (rest, route, cost, from) => {
+  const step = (rest, route, cost, from) => {
     for (const d of DARTS) {
       if (value(d) !== rest || (doubleOut && d.m !== 2)) continue;
       const total = cost + (doubleOut ? 2 + (GOOD_DOUBLES[d.n] ?? 2) : anyCost(d));
@@ -32,10 +40,10 @@ export function suggest(left, count, doubleOut) {
     // Start at the last dart, so each group of darts is examined one time.
     for (let i = from; i < DARTS.length; i++) {
       const d = DARTS[i];
-      if (value(d) < rest) search(rest - value(d), [...route, d], cost + (doubleOut ? setupCost(d) : anyCost(d)), i);
+      if (value(d) < rest) step(rest - value(d), [...route, d], cost + (doubleOut ? setupCost(d) : anyCost(d)), i);
     }
   };
-  if (left > 0 && left <= 60 * count) search(left, [], 0, 0);
+  if (left > 0 && left <= 60 * count) step(left, [], 0, 0);
   if (!best) return null;
   // Throw the high darts first. With the double rule, the double stays last.
   const last = doubleOut ? [best.pop()] : [];

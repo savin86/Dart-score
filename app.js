@@ -1,8 +1,9 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
 import { initGames } from './game.js';
 import { say, hush, stayAwake, canStayAwake } from './device.js';
+import { initHistory, drawHistory } from './history-view.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -58,19 +59,22 @@ $('add-form').addEventListener('submit', event => {
 drawPlayers();
 
 // Settings
-for (const id of ['cricketPoints', 'killerSelfHit', 'speech', 'keepAwake']) {
-  $(id).checked = state.settings[id];
-  $(id).addEventListener('change', () => { state.settings[id] = $(id).checked; save(); });
+const switches = ['cricketPoints', 'killerSelfHit', 'speech', 'keepAwake'];
+function drawSettings() {
+  for (const id of switches) $(id).checked = state.settings[id];
+  $('killerLives').value = state.settings.killerLives;
 }
-$('killerLives').value = state.settings.killerLives;
+for (const id of switches) $(id).addEventListener('change', () => { state.settings[id] = $(id).checked; save(); });
 $('killerLives').addEventListener('change', () => { state.settings.killerLives = Number($('killerLives').value); save(); });
+drawSettings();
+initHistory(state, () => { save(); drawPlayers(); drawSettings(); });
 // Speak immediately, so the user hears that the switch operates.
 $('speech').addEventListener('change', () => { if ($('speech').checked) say('Speech is on'); else hush(); });
 if (!canStayAwake) $('awake-note').textContent = 'This iPhone software cannot keep the screen on.';
 $('version').textContent = `Version ${VERSION}`;
 
 // Navigation
-const titles = { games: 'Dart Score', players: 'Players', settings: 'Settings', setup: '', game: '' };
+const titles = { games: 'Dart Score', players: 'Players', history: 'History', settings: 'Settings', setup: '', game: '' };
 function show(view, title = titles[view]) {
   for (const name of Object.keys(titles)) $(`view-${name}`).hidden = name !== view;
   for (const button of document.querySelectorAll('nav button')) {
@@ -81,6 +85,7 @@ function show(view, title = titles[view]) {
   $('leave').hidden = view !== 'game';
   document.body.classList.toggle('playing', view === 'game');
   $('title').textContent = title;
+  if (view === 'history') drawHistory();
   stayAwake(view === 'game' && state.settings.keepAwake);
   window.scrollTo(0, 0);
 }

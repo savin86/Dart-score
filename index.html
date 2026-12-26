@@ -57,6 +57,18 @@
     <ul class="list" id="players"></ul>
   </section>
 
+  <section id="view-history" hidden>
+    <p id="no-history" class="note">There are no games yet. Each complete game goes into the history automatically.</p>
+    <div id="history-content">
+      <h2>Statistics</h2>
+      <ul class="list" id="stats"></ul>
+      <p class="note">The average, the highest turn and the finish % are for 301 and 501. Finish % = finishes divided by darts at a finish. Games with one player do not count as games won.</p>
+      <h2>Games</h2>
+      <ul class="list" id="history"></ul>
+      <button type="button" class="wide" id="more" hidden>Show more games</button>
+    </div>
+  </section>
+
   <section id="view-settings" hidden>
     <div class="card">
       <h2>Cricket</h2>
@@ -75,6 +87,16 @@
       <p id="awake-note" class="note"></p>
     </div>
     <div class="card">
+      <h2>Backup</h2>
+      <p class="note">The backup file contains the players, the settings and the history. Import adds the data and removes nothing. The settings change to the settings in the file.</p>
+      <div class="row">
+        <button type="button" class="wide" id="export">Export</button>
+        <button type="button" class="wide" id="import">Import</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <p id="backup-note" class="note" role="status"></p>
+    </div>
+    <div class="card">
       <h2>App</h2>
       <p id="version"></p>
       <p id="offline" class="note">Offline copy: not ready</p>
@@ -85,6 +107,7 @@
 <nav>
   <button type="button" data-view="games" aria-current="page">Games</button>
   <button type="button" data-view="players">Players</button>
+  <button type="button" data-view="history">History</button>
   <button type="button" data-view="settings">Settings</button>
 </nav>
 <script type="module" src="app.js"></script>

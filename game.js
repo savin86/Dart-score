@@ -5,6 +5,8 @@ import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
 import { suggest } from './finish.js';
 import { say, hush } from './device.js';
+import { TITLES } from './history.js';
+import { addGame, removeGame } from './history-view.js';
 
 // The best finish in 301 and 501 for the player who throws, or null.
 function finish(g) {
@@ -15,7 +17,8 @@ function finish(g) {
 // Each game has its own saved game, so one game does not replace a different game.
 const MODES = {
   x01: {
-    title: '301 and 501',
+    id: 'x01',
+    title: TITLES.x01,
     key: 'dart-score:game',
     replay,
     about: p => `${p.name}: ${p.start}, ${p.doubleOut ? 'double to finish' : 'any finish'}`,
@@ -29,7 +32,8 @@ const MODES = {
     sayNext: g => finish(g) ? `You need ${g.left[g.current]}` : '',
   },
   clock: {
-    title: 'Around the Clock',
+    id: 'clock',
+    title: TITLES.clock,
     key: 'dart-score:game:clock',
     replay: replayClock,
     about: p => p.name,
@@ -41,7 +45,8 @@ const MODES = {
     sayNext: g => `Hit ${targetLabel(g.steps[g.current])}`,
   },
   cricket: {
-    title: 'Cricket',
+    id: 'cricket',
+    title: TITLES.cricket,
     key: 'dart-score:game:cricket',
     replay: replayCricket,
     // The options stay the same until the game ends.
@@ -55,7 +60,8 @@ const MODES = {
     targets: g => g.useful.map(n => ({ n })),
   },
   killer: {
-    title: 'Killer',
+    id: 'killer',
+    title: TITLES.killer,
     key: 'dart-score:game:killer',
     replay: replayKiller,
     minPlayers: 2,
@@ -86,10 +92,12 @@ let game = null;
 let show;
 let settings;
 
+const newId = () => String(Date.now());
+
 function load() {
   try {
     const g = JSON.parse(localStorage.getItem(mode.key));
-    if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return { ...g, options: g.options ?? {} };
+    if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return { ...g, options: g.options ?? {}, id: g.id ?? newId() };
   } catch {}
   return null;
 }
@@ -134,6 +142,8 @@ function add(dart) {
   game.darts.push(dart);
   store();
   draw();
+  const { winner } = mode.replay(game.players, game.darts, game.options);
+  if (winner !== null && !addGame(mode.id, game, winner)) $('message').textContent += ' The iPhone did not save the game in the history.';
   if (settings.speech) announce();
 }
 
@@ -290,12 +300,12 @@ export function initGames(state, showView) {
       $('start').textContent = 'Tap again to replace the last game';
       return;
     }
-    game = { players, darts: [], options: mode.options?.(state.settings) };
+    game = { id: newId(), players, darts: [], options: mode.options?.(state.settings) };
     store(); draw(); show('game', mode.title);
   });
   $('resume').addEventListener('click', () => { draw(); show('game', mode.title); });
   $('miss').addEventListener('click', () => add({ n: 0, m: 1 }));
-  $('undo').addEventListener('click', () => { hush(); game.darts.pop(); store(); draw(); });
-  $('again').addEventListener('click', () => { game.darts = []; game.players.push(game.players.shift()); store(); draw(); });
+  $('undo').addEventListener('click', () => { hush(); removeGame(game.id); game.darts.pop(); store(); draw(); });
+  $('again').addEventListener('click', () => { game.id = newId(); game.darts = []; game.players.push(game.players.shift()); store(); draw(); });
   $('leave').addEventListener('click', () => { hush(); show('games'); });
 }
