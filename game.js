@@ -1,6 +1,7 @@
 // Game screens for all games.
 import { replay, label, value } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
+import { NUMBERS, replayCricket } from './cricket.js';
 
 // Each game has its own saved game, so one game does not replace a different game.
 const MODES = {
@@ -13,7 +14,7 @@ const MODES = {
     total: g => g.turn.reduce((sum, d) => sum + value(d), 0),
     result: last => last.bust ? 'BUST' : last.score,
     prompt: () => 'throw',
-    target: () => null,
+    targets: () => null,
   },
   clock: {
     title: 'Around the Clock',
@@ -24,7 +25,21 @@ const MODES = {
     total: g => `+${g.hits}`,
     result: last => last.hits === 1 ? '1 hit' : `${last.hits} hits`,
     prompt: g => `hit ${targetLabel(g.steps[g.current])}`,
-    target: g => target(g.steps[g.current]),
+    targets: g => [target(g.steps[g.current])],
+  },
+  cricket: {
+    title: 'Cricket',
+    key: 'dart-score:game:cricket',
+    replay: replayCricket,
+    // The options stay the same until the game ends.
+    options: settings => ({ points: settings.cricketPoints }),
+    note: settings => `Points: ${settings.cricketPoints ? 'on' : 'off'}. You can change this in Settings.`,
+    about: p => p.name,
+    drawScores: drawMarks,
+    total: g => `+${g.hits}`,
+    result: last => `${last.hits} ${last.hits === 1 ? 'mark' : 'marks'}${last.scored ? `, ${last.scored} points` : ''}`,
+    prompt: () => 'throw',
+    targets: g => g.useful,
   },
 };
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
@@ -37,7 +52,7 @@ let show;
 function load() {
   try {
     const g = JSON.parse(localStorage.getItem(mode.key));
-    if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return g;
+    if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return { ...g, options: g.options ?? {} };
   } catch {}
   return null;
 }
@@ -78,7 +93,7 @@ function drawBoard() {
 }
 
 function add(dart) {
-  if (!game || mode.replay(game.players, game.darts).winner !== null) return;
+  if (!game || mode.replay(game.players, game.darts, game.options).winner !== null) return;
   game.darts.push(dart);
   store();
   draw();
@@ -88,13 +103,47 @@ function span(className, textContent) {
   return Object.assign(document.createElement('span'), { className, textContent });
 }
 
-function draw() {
-  const g = mode.replay(game.players, game.darts);
-  $('scores').replaceChildren(...game.players.map((p, i) => {
+function drawBoxes(g) {
+  return game.players.map((p, i) => {
     const box = span(i === (g.winner ?? g.current) ? 'score active' : 'score', '');
     box.append(span('name', p.name), span('left', mode.score(g, i)));
     return box;
-  }));
+  });
+}
+
+// Cricket table: one row for each player. 1 mark = line, 2 marks = cross, 3 marks = cross in a circle.
+function drawMarks(g) {
+  const cell = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+  const table = cell('table', '', 'marks');
+  const head = table.createTHead().insertRow();
+  head.append(cell('th'));
+  for (const n of NUMBERS) {
+    const done = g.marks.every(m => m[n] === 3);
+    head.append(cell('th', n === 25 ? 'Bull' : n, done ? 'done' : ''));
+  }
+  if (game.options.points) head.append(cell('th', 'Points', 'total-head'));
+  const body = table.createTBody();
+  game.players.forEach((p, i) => {
+    const row = body.insertRow();
+    if (i === (g.winner ?? g.current)) row.className = 'active';
+    row.append(cell('th', p.name, 'name'));
+    for (const n of NUMBERS) {
+      const count = g.marks[i][n], td = cell('td');
+      const mark = svg('svg', { viewBox: '-10 -10 20 20', role: 'img', 'aria-label': `${count} of 3` });
+      if (count > 0) mark.append(svg('path', { d: 'M -5 5 L 5 -5' }));
+      if (count > 1) mark.append(svg('path', { d: 'M -5 -5 L 5 5' }));
+      if (count > 2) mark.append(svg('circle', { r: 8.5 }));
+      td.append(mark);
+      row.append(td);
+    }
+    if (game.options.points) row.append(cell('td', g.points[i], 'points'));
+  });
+  return [table];
+}
+
+function draw() {
+  const g = mode.replay(game.players, game.darts, game.options);
+  $('scores').replaceChildren(...(mode.drawScores ?? drawBoxes)(g));
   $('slots').replaceChildren(...[0, 1, 2].map(i => span('slot', g.turn[i] ? label(g.turn[i]) : '–')),
     span('total', mode.total(g)));
   const name = game.players[g.current].name;
@@ -105,10 +154,10 @@ function draw() {
     message = `${who}: ${mode.result(g.last)} (${g.last.darts.map(label).join(', ')}). Next: ${name}`;
   }
   $('message').textContent = message;
-  // Make the target bright when the game has one.
-  const aim = g.winner === null ? mode.target(g) : null;
+  // Make the targets bright when the game has them.
+  const aim = g.winner === null ? mode.targets(g) : null;
   $('board').classList.toggle('aim', aim !== null);
-  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Number(path.dataset.n) === aim);
+  for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.includes(Number(path.dataset.n))));
   $('miss').disabled = g.winner !== null;
   $('again').hidden = g.winner === null;
   $('undo').disabled = !game.darts.length;
@@ -127,7 +176,7 @@ export function initGames(state, showView) {
       return row;
     }));
     $('start').disabled = !state.players.length;
-    $('setup-note').textContent = state.players.length ? '' : 'Add players first, on the Players screen.';
+    $('setup-note').textContent = state.players.length ? mode.note?.(state.settings) ?? '' : 'Add players first, on the Players screen.';
     $('resume').hidden = !game;
     $('start').textContent = 'Start a new game';
   };
@@ -145,11 +194,11 @@ export function initGames(state, showView) {
     const players = state.players.filter(p => ids.includes(p.id)).map(p => ({ ...p }));
     if (!players.length) { $('setup-note').textContent = 'Select one player or more.'; return; }
     // A second tap is necessary before an unfinished game is replaced.
-    if (game?.darts.length && mode.replay(game.players, game.darts).winner === null && $('start').textContent !== 'Tap again to replace the last game') {
+    if (game?.darts.length && mode.replay(game.players, game.darts, game.options).winner === null && $('start').textContent !== 'Tap again to replace the last game') {
       $('start').textContent = 'Tap again to replace the last game';
       return;
     }
-    game = { players, darts: [] };
+    game = { players, darts: [], options: mode.options?.(state.settings) };
     store(); draw(); show('game', mode.title);
   });
   $('resume').addEventListener('click', () => { draw(); show('game', mode.title); });

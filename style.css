@@ -47,3 +47,13 @@ button.wide { width:100%; margin-top:8px; }
 #board.aim path:not(.target) { opacity:.35; }
 #board path:active, #board.aim path:active { opacity:.55; }
 .number { fill:var(--ink); font-size:24px; font-weight:700; }
+
+/* Cricket */
+.marks { grid-column:1 / -1; width:100%; table-layout:fixed; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:.85rem; text-align:center; }
+.marks th, .marks td { padding:0; height:25px; line-height:1; border-top:1px solid var(--line); }
+.marks th:first-child { width:24%; padding:0 6px; text-align:left; font-weight:600; }
+.marks .done { color:var(--mute); font-weight:400; text-decoration:line-through; }
+.marks .total-head { width:15%; }
+.marks .points { font-size:1rem; font-weight:700; }
+.marks svg { display:block; width:20px; height:20px; margin:auto; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+.marks .active { background:var(--green); color:var(--on); }

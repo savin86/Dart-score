@@ -1,8 +1,8 @@
 // Change VERSION with each release, together with app.js.
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const PREFIX = 'dart-score-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'game.js', 'rules.js', 'clock.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'game.js', 'rules.js', 'clock.js', 'cricket.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
