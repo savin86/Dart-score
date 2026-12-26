@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { replay, isBust, label } from './rules.js';
+
+const T = n => ({ n, m: 3 }), D = n => ({ n, m: 2 }), S = n => ({ n, m: 1 });
+const one = (start, doubleOut = false) => [{ start, doubleOut }];
+
+test('a turn of three darts passes to the next player', () => {
+  const g = replay([{ start: 501 }, { start: 301 }], [T(20), T(20), T(20)]);
+  assert.deepEqual(g.left, [321, 301]);
+  assert.equal(g.current, 1);
+  assert.equal(g.last.score, 180);
+});
+
+test('a bust restores the score from the start of the turn', () => {
+  const g = replay([{ start: 101 }, { start: 101 }], [T(20), T(20)]);
+  assert.deepEqual(g.left, [101, 101]);
+  assert.equal(g.current, 1);
+  assert.equal(g.last.bust, true);
+});
+
+test('double rule', () => {
+  assert.equal(isBust(21, S(20), true), true);
+  assert.equal(isBust(20, S(20), true), true);
+  assert.equal(isBust(20, D(10), true), false);
+  assert.equal(isBust(50, D(25), true), false);
+  assert.equal(isBust(20, S(20), false), false);
+});
+
+test('the winner stops the game', () => {
+  const g = replay(one(101), [T(17), D(25), S(1), S(5)]);
+  assert.equal(g.winner, 0);
+  assert.equal(g.left[0], 0);
+  assert.equal(g.turn.length, 2);
+});
+
+test('undo gives the earlier state', () => {
+  const darts = [T(20), T(20), T(20)];
+  assert.equal(replay(one(501), darts.slice(0, -1)).left[0], 381);
+});
+
+test('labels', () => {
+  assert.deepEqual([T(20), D(25), S(25), { n: 0, m: 1 }].map(label), ['T20', 'Bull', '25', 'Miss']);
+});

@@ -12,10 +12,34 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1 id="title">Dart Score</h1></header>
+<header><h1 id="title">Dart Score</h1><button type="button" id="leave" hidden>Leave</button></header>
 <main>
   <section id="view-games">
-    <ul class="list" id="games"></ul>
+    <ul class="list" id="games">
+      <li><h2>301 and 501</h2><button type="button" id="play-x01">Play</button></li>
+    </ul>
+  </section>
+
+  <section id="view-setup" hidden>
+    <div class="card">
+      <h2>Who plays?</h2>
+      <div id="pick"></div>
+      <p id="setup-note" class="note" role="status"></p>
+      <button type="button" class="wide" id="start">Start a new game</button>
+      <button type="button" class="wide" id="resume" hidden>Continue the last game</button>
+    </div>
+  </section>
+
+  <section id="view-game" hidden>
+    <div id="scores"></div>
+    <p id="message" role="status"></p>
+    <div id="slots"></div>
+    <svg id="board" viewBox="-234 -234 468 468" aria-label="Dart board"></svg>
+    <div class="row">
+      <button type="button" class="wide" id="miss">Miss</button>
+      <button type="button" class="wide" id="undo">Undo</button>
+    </div>
+    <button type="button" class="wide" id="again" hidden>Play again</button>
   </section>
 
   <section id="view-players" hidden>

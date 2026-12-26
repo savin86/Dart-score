@@ -1,0 +1,21 @@
+# Dart Score
+Personal dart scoring web app for iPhone (Home Screen), hosted on GitHub Pages from `main`.
+Plain HTML, CSS and JavaScript. No build step. Test with `npm test`.
+The owner reviews each stage. Write all text in Simplified Technical English, for a phone.
+
+## Requirements
+- Magnetic board with standard layout. Adults and children. Up to 8 players.
+- Score entry: one tap on the board picture for each dart. Undo.
+- 301/501: start score (101, 201, 301, 501) and finish rule (any segment or double) for each player.
+- Around the Clock: 1 to 20 then bull; any ring counts as one step.
+- Cricket: 15 to 20 and bull; three marks close; points setting on or off.
+- Killer: own number; own double makes a killer; 1 to 5 lives (default 3); own-double setting.
+- Finish suggestions, spoken scores with off switch, screen stays on.
+- History, statistics (3-dart average, highest turn, finish %), backup export and import.
+- No real names in the code (public repository).
+
+## Stages
+0 GitHub (done) · 1 foundation (done) · 2 301/501 (version 0.2.0) · 3 Around the Clock · 4 Cricket · 5 Killer · 6 suggestions and speech · 7 history and statistics · 8 family test.
+
+## Release rule
+Change the version in `app.js` and `sw.js`, and add new files to the list in `sw.js`.

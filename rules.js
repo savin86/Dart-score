@@ -1,0 +1,37 @@
+// X01 rules. No screen code here, so it can be tested.
+// A dart is { n, m }: n = 1 to 20, 25 (bull) or 0 (miss); m = 1, 2 or 3.
+export const value = d => d.n * d.m;
+
+export function label(d) {
+  if (d.n === 0) return 'Miss';
+  if (d.n === 25) return d.m === 2 ? 'Bull' : '25';
+  return 'SDT'[d.m - 1] + d.n;
+}
+
+export function isBust(left, dart, doubleOut) {
+  const after = left - value(dart);
+  if (after < 0) return true;
+  if (!doubleOut) return false;
+  return after === 1 || (after === 0 && dart.m !== 2);
+}
+
+// Calculate the game from the list of all darts. Undo = remove the last dart.
+export function replay(players, darts) {
+  const left = players.map(p => p.start);
+  let current = 0, turn = [], atStart = left[0], winner = null, last = null;
+  for (const dart of darts) {
+    if (winner !== null) break;
+    const bust = isBust(left[current], dart, players[current].doubleOut);
+    turn.push(dart);
+    if (!bust) left[current] -= value(dart);
+    if (!bust && left[current] === 0) { winner = current; break; }
+    if (bust || turn.length === 3) {
+      if (bust) left[current] = atStart;
+      last = { player: current, darts: turn, bust, score: atStart - left[current] };
+      current = (current + 1) % players.length;
+      atStart = left[current];
+      turn = [];
+    }
+  }
+  return { left, current, turn, winner, last };
+}
