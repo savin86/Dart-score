@@ -4,7 +4,7 @@ import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
 import { suggest } from './finish.js';
-import { say, hush } from './device.js';
+import { say, sayRecorded, hush } from './device.js';
 import { TITLES } from './history.js';
 import { addGame, removeGame } from './history-view.js';
 
@@ -147,17 +147,23 @@ function add(dart) {
   if (settings.speech) announce(dart);
 }
 
-// Speak each dart. The last dart and the turn result are one text, because new speech stops the speech before it.
+// Speak each dart. At the end of a turn, also speak the result and the next player.
 function announce(dart) {
+  if (settings.silentMode) sayRecorded(speechText(dart, () => 'Next player.', () => 'The game is won.'));
+  else say(speechText(dart, name => `Next: ${name}.`, name => `${name} wins!`));
+}
+
+// The recorded voice cannot say names, so the caller gives the words for them.
+function speechText(dart, nextWords, winWords) {
   const g = mode.replay(game.players, game.darts, game.options);
   const parts = [`${spoken(dart)}.`];
-  if (g.winner !== null) parts.push(`${game.players[g.winner].name} wins!`);
+  if (g.winner !== null) parts.push(winWords(game.players[g.winner].name));
   else if (!g.turn.length) {
     const result = mode.sayResult ? mode.sayResult(g.last) : mode.result(g.last).toLowerCase();
-    const next = game.players.length > 1 ? `Next: ${game.players[g.current].name}.` : '';
+    const next = game.players.length > 1 ? nextWords(game.players[g.current].name) : '';
     parts.push(`${result}.`, next, mode.sayNext?.(g));
   }
-  say(parts.filter(Boolean).join(' '), settings.silentMode);
+  return parts.filter(Boolean).join(' ');
 }
 
 function span(className, textContent) {

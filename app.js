@@ -1,9 +1,9 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
 import { initGames } from './game.js';
-import { say, hush, releaseAudio, canUseSilentMode, stayAwake, canStayAwake } from './device.js';
+import { say, sayRecorded, loadVoice, hush, releaseAudio, stayAwake, canStayAwake } from './device.js';
 import { initHistory, drawHistory } from './history-view.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -70,7 +70,11 @@ $('killerLives').addEventListener('change', () => { state.settings.killerLives =
 drawSettings();
 initHistory(state, () => { save(); drawPlayers(); drawSettings(); });
 // Speak immediately, so the user hears that the switch operates. Then release the audio.
-const test = text => say(text, state.settings.silentMode, releaseAudio);
+const test = text => {
+  hush();
+  (state.settings.silentMode ? sayRecorded : say)(text, releaseAudio);
+};
+if (state.settings.silentMode) loadVoice();
 $('speech').addEventListener('change', () => {
   drawSettings();
   if ($('speech').checked) test('Speech is on');
@@ -80,7 +84,6 @@ $('silentMode').addEventListener('change', () => {
   if ($('silentMode').checked) test('Speech in silent mode is on');
   else { hush(); releaseAudio(); }
 });
-if (!canUseSilentMode) $('silent-note').textContent = 'This software cannot speak in silent mode.';
 if (!canStayAwake) $('awake-note').textContent = 'This iPhone software cannot keep the screen on.';
 $('version').textContent = `Version ${VERSION}`;
 
