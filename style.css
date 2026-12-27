@@ -32,17 +32,27 @@ header { display:flex; justify-content:space-between; align-items:center; }
 #leave { min-height:44px; background:none; color:#fff; border:1px solid #ffffff66; }
 button:disabled { opacity:.4; }
 button.wide { width:100%; margin-top:8px; }
-.playing main { padding:8px 6px calc(8px + env(safe-area-inset-bottom)); }
+/* The game fills the screen. The board uses the space that remains, but not less than 300 px.
+   If the space is not sufficient, the score area scrolls. Miss and Undo stay at the bottom. */
+body.playing { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; }
+.playing main { flex:1; min-height:0; width:100%; overflow-y:auto; display:flex; flex-direction:column; padding:8px 6px 0; }
+.playing #view-game { flex:1; min-height:0; display:flex; flex-direction:column; }
+#view-game > * { flex:none; }
+#view-game > #scores { flex:0 1 auto; min-height:70px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+#view-game > #board { flex:1 0 300px; min-height:300px; }
+#controls { position:sticky; bottom:0; background:var(--bg); padding:6px 0 calc(8px + env(safe-area-inset-bottom)); }
+#controls button { margin:0; }
 #scores { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:6px; }
 .score { display:flex; flex-direction:column; align-items:center; background:var(--card); border:2px solid var(--line); border-radius:10px; padding:2px 4px; min-width:0; }
 .score.active { border-color:var(--green); background:var(--green); color:var(--on); }
 .name { font-size:.85rem; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.left { font-size:1.6rem; font-weight:700; }
+.left { font-size:1.6rem; line-height:1.25; font-weight:700; }
+.last { font-size:.8rem; line-height:1.3; white-space:nowrap; }
 #message { margin:6px 0; min-height:2.9em; text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; }
 #slots { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center; }
 .slot, .total { border:1px solid var(--line); border-radius:8px; padding:6px 0; background:var(--card); }
 .total { font-weight:700; border-color:var(--green); }
-#board { display:block; width:100%; max-width:480px; margin:4px auto 0; }
+#board { display:block; width:100%; margin:4px auto 0; }
 #board path { cursor:pointer; -webkit-tap-highlight-color:transparent; }
 #board.aim path:not(.target) { opacity:.35; }
 #board path:active, #board.aim path:active { opacity:.55; }
@@ -51,7 +61,10 @@ button.wide { width:100%; margin-top:8px; }
 /* Cricket */
 .marks { grid-column:1 / -1; width:100%; table-layout:fixed; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:.85rem; text-align:center; }
 .marks th, .marks td { padding:0; height:25px; line-height:1; border-top:1px solid var(--line); }
-.marks th:first-child { width:24%; padding:0 6px; text-align:left; font-weight:600; }
+.marks th:first-child { width:25%; padding:2px 6px; text-align:left; font-weight:600; }
+.marks th .name, .marks th .last { display:block; line-height:1.25; }
+.marks th .last { font-size:.75rem; font-weight:400; }
+.marks thead th { position:sticky; top:0; z-index:1; background:var(--card); }
 .marks .done { color:var(--mute); font-weight:400; text-decoration:line-through; }
 .marks .total-head { width:15%; }
 .marks .points { font-size:1rem; font-weight:700; }

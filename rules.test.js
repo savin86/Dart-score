@@ -46,3 +46,14 @@ test('labels', () => {
 test('spoken darts', () => {
   assert.deepEqual([T(20), D(16), S(20), S(25), D(25), { n: 0, m: 1 }].map(spoken), ['triple 20', 'double 16', '20', '25', 'bull', 'miss']);
 });
+
+test('last turn of each player, with a bust, undo and a win', () => {
+  const two = [{ start: 101 }, { start: 101 }], X = { n: 0, m: 1 };
+  const darts = [T(20), X, X, S(20), S(20), S(20), T(20)];
+  const show = list => replay(two, list).lasts.map(t => t && (t.bust ? 'bust' : t.score));
+  assert.deepEqual(show([]), [null, null]);
+  assert.deepEqual(show(darts), ['bust', 60]);
+  assert.deepEqual(show(darts.slice(0, -1)), [60, 60]);
+  assert.deepEqual(show(darts.slice(0, -2)), [60, null]);
+  assert.deepEqual(show([...darts.slice(0, -1), S(1), D(20)]), [41, 60]);
+});

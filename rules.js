@@ -26,19 +26,24 @@ export function isBust(left, dart, doubleOut) {
 export function replay(players, darts) {
   const left = players.map(p => p.start);
   let current = 0, turn = [], atStart = left[0], winner = null, last = null;
+  const lasts = players.map(() => null); // the last complete turn of each player
   for (const dart of darts) {
     if (winner !== null) break;
     const bust = isBust(left[current], dart, players[current].doubleOut);
     turn.push(dart);
     if (!bust) left[current] -= value(dart);
-    if (!bust && left[current] === 0) { winner = current; break; }
+    if (!bust && left[current] === 0) {
+      winner = current;
+      lasts[current] = { player: current, darts: turn, bust, score: atStart };
+      break;
+    }
     if (bust || turn.length === 3) {
       if (bust) left[current] = atStart;
-      last = { player: current, darts: turn, bust, score: atStart - left[current] };
+      last = lasts[current] = { player: current, darts: turn, bust, score: atStart - left[current] };
       current = (current + 1) % players.length;
       atStart = left[current];
       turn = [];
     }
   }
-  return { left, current, turn, winner, last };
+  return { left, current, turn, winner, last, lasts };
 }

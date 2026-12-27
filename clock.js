@@ -15,16 +15,21 @@ export function targetLabel(steps) {
 export function replayClock(players, darts) {
   const steps = players.map(() => 0);
   let current = 0, turn = [], hits = 0, winner = null, last = null;
+  const lasts = players.map(() => null); // the last complete turn of each player
   for (const dart of darts) {
     turn.push(dart);
     if (dart.n === target(steps[current])) { steps[current]++; hits++; }
-    if (steps[current] === STEPS) { winner = current; break; }
+    if (steps[current] === STEPS) {
+      winner = current;
+      lasts[current] = { player: current, darts: turn, hits };
+      break;
+    }
     if (turn.length === 3) {
-      last = { player: current, darts: turn, hits };
+      last = lasts[current] = { player: current, darts: turn, hits };
       current = (current + 1) % players.length;
       turn = [];
       hits = 0;
     }
   }
-  return { steps, current, turn, hits, winner, last };
+  return { steps, current, turn, hits, winner, last, lasts };
 }

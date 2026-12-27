@@ -8,6 +8,7 @@ export function replayKiller(players, darts, { lives: startLives = 3, selfHit = 
   const killer = players.map(() => false);
   const newTurn = () => ({ darts: [], became: false, removed: 0, own: 0 });
   let current = 0, now = newTurn(), winner = null, last = null;
+  const lasts = players.map(() => null); // the last complete turn of each player
 
   for (const dart of darts) {
     now.darts.push(dart);
@@ -20,10 +21,14 @@ export function replayKiller(players, darts, { lives: startLives = 3, selfHit = 
       now.removed++;
     }
     const alive = lives.flatMap((n, i) => n > 0 ? [i] : []);
-    if (alive.length === 1) { winner = alive[0]; break; }
+    if (alive.length === 1) {
+      winner = alive[0];
+      lasts[current] = { player: current, ...now, out: lives[current] === 0 };
+      break;
+    }
     // A player who has no lives stops immediately.
     if (now.darts.length === 3 || lives[current] === 0) {
-      last = { player: current, ...now, out: lives[current] === 0 };
+      last = lasts[current] = { player: current, ...now, out: lives[current] === 0 };
       do current = (current + 1) % players.length; while (lives[current] === 0);
       now = newTurn();
     }
@@ -32,5 +37,5 @@ export function replayKiller(players, darts, { lives: startLives = 3, selfHit = 
   const useful = killer[current]
     ? players.filter((_, i) => i !== current && lives[i] > 0).map(p => p.number)
     : [players[current].number];
-  return { lives, killer, current, turn: now.darts, removed: now.removed, winner, last, useful };
+  return { lives, killer, current, turn: now.darts, removed: now.removed, winner, last, lasts, useful };
 }

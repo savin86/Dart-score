@@ -28,6 +28,7 @@ const MODES = {
     prompt: g => finish(g) ? `finish with ${finish(g).map(label).join(', ')}` : 'throw',
     targets: g => finish(g)?.slice(0, 1) ?? null,
     hint: finish,
+    lastText: last => last.bust ? 'Bust' : last.score,
     sayResult: last => last.bust ? 'Bust' : last.score || 'No score',
     sayNext: g => `You need ${g.left[g.current]}.`,
   },
@@ -55,6 +56,7 @@ const MODES = {
     about: p => p.name,
     drawScores: drawMarks,
     total: g => `+${g.hits}`,
+    lastText: last => last.hits === 1 ? '1 mark' : `${last.hits} marks`,
     result: last => `${last.hits} ${last.hits === 1 ? 'mark' : 'marks'}${last.scored ? `, ${last.scored} points` : ''}`,
     prompt: () => 'throw',
     targets: g => g.useful.map(n => ({ n })),
@@ -71,6 +73,7 @@ const MODES = {
     about: p => p.name,
     drawScores: drawLives,
     total: g => g.removed ? `−${g.removed}` : '0',
+    lastText: last => last.removed ? `−${last.removed}` : '0',
     result: last => {
       const parts = [];
       if (last.became) parts.push('now a killer');
@@ -170,10 +173,16 @@ function span(className, textContent) {
   return Object.assign(document.createElement('span'), { className, textContent });
 }
 
+// The last turn of a player, for example "Last: 60".
+function lastTurn(g, i) {
+  const last = g.lasts[i];
+  return span('last', `Last: ${last ? (mode.lastText ?? mode.result)(last) : '–'}`);
+}
+
 function drawBoxes(g) {
   return game.players.map((p, i) => {
     const box = span(i === (g.winner ?? g.current) ? 'score active' : 'score', '');
-    box.append(span('name', p.name), span('left', mode.score(g, i)));
+    box.append(span('name', p.name), span('left', mode.score(g, i)), lastTurn(g, i));
     return box;
   });
 }
@@ -188,7 +197,7 @@ function drawLives(g) {
     dots.setAttribute('role', 'img');
     dots.setAttribute('aria-label', `${lives} of ${total} lives`);
     box.append(span('name', p.name), span('left', p.number), dots,
-      span('status', lives === 0 ? 'Out' : g.killer[i] ? 'Killer' : '–'));
+      span('status', lives === 0 ? 'Out' : g.killer[i] ? 'Killer' : '–'), lastTurn(g, i));
     return box;
   });
 }
@@ -208,7 +217,9 @@ function drawMarks(g) {
   game.players.forEach((p, i) => {
     const row = body.insertRow();
     if (i === (g.winner ?? g.current)) row.className = 'active';
-    row.append(cell('th', p.name, 'name'));
+    const who = cell('th');
+    who.append(span('name', p.name), lastTurn(g, i));
+    row.append(who);
     for (const n of NUMBERS) {
       const count = g.marks[i][n], td = cell('td');
       const mark = svg('svg', { viewBox: '-10 -10 20 20', role: 'img', 'aria-label': `${count} of 3` });
@@ -223,9 +234,17 @@ function drawMarks(g) {
   return [table];
 }
 
+// If the score area scrolls, put the player who throws in the middle of it.
+function showActive() {
+  const area = $('scores'), active = area.querySelector('.active');
+  const a = area.getBoundingClientRect(), b = active.getBoundingClientRect();
+  area.scrollTop += (b.top + b.bottom - a.top - a.bottom) / 2;
+}
+
 function draw() {
   const g = mode.replay(game.players, game.darts, game.options);
   $('scores').replaceChildren(...(mode.drawScores ?? drawBoxes)(g));
+  showActive();
   const hint = mode.hint?.(g) ?? [];
   $('slots').replaceChildren(...[0, 1, 2].map(i => {
     if (g.turn[i]) return span('slot', label(g.turn[i]));
@@ -245,7 +264,7 @@ function draw() {
   const aim = g.winner === null ? mode.targets(g) : null;
   $('board').classList.toggle('aim', aim !== null);
   for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.some(t => t.n === Number(path.dataset.n) && (!t.m || t.m === Number(path.dataset.m)))));
-  $('miss').disabled = g.winner !== null;
+  $('miss').hidden = g.winner !== null;
   $('again').hidden = g.winner === null;
   $('undo').disabled = !game.darts.length;
 }
@@ -309,9 +328,9 @@ export function initGames(state, showView) {
       return;
     }
     game = { id: newId(), players, darts: [], options: mode.options?.(state.settings) };
-    store(); draw(); show('game', mode.title);
+    store(); draw(); show('game', mode.title); showActive();
   });
-  $('resume').addEventListener('click', () => { draw(); show('game', mode.title); });
+  $('resume').addEventListener('click', () => { draw(); show('game', mode.title); showActive(); });
   $('miss').addEventListener('click', () => add({ n: 0, m: 1 }));
   $('undo').addEventListener('click', () => { hush(); removeGame(game.id); game.darts.pop(); store(); draw(); });
   $('again').addEventListener('click', () => { game.id = newId(); game.darts = []; game.players.push(game.players.shift()); store(); draw(); });
