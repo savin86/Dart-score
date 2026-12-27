@@ -3,7 +3,7 @@ import { replay, label, value, spoken } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
-import { suggest } from './finish.js';
+import { suggest, setUp } from './finish.js';
 import { say, sayRecorded, hush } from './device.js';
 import { TITLES } from './history.js';
 import { addGame, removeGame } from './history-view.js';
@@ -12,6 +12,27 @@ import { addGame, removeGame } from './history-view.js';
 function finish(g) {
   if (g.winner !== null) return null;
   return suggest(g.left[g.current], 3 - g.turn.length, game.players[g.current].doubleOut);
+}
+
+// One dart to prepare a finish, if there is no finish with the darts left.
+function preparation(g) {
+  if (g.winner !== null || finish(g)) return null;
+  return setUp(g.left[g.current], game.players[g.current].doubleOut);
+}
+
+function nextDarts(g) {
+  const advice = preparation(g);
+  return advice ? [advice.dart] : finish(g);
+}
+
+// The two lines of the guidance panel for 301 and 501.
+function guidance(g) {
+  if (g.winner !== null) return { name: game.players[g.winner].name, text: 'wins!', advice: '' };
+  const darts = finish(g), prepare = preparation(g);
+  let advice = '';
+  if (darts) advice = `Finish: ${darts.map(label).join(', ')}`;
+  else if (prepare) advice = `Set up: ${label(prepare.dart)} to leave ${prepare.leaves}`;
+  return { name: game.players[g.current].name, text: `needs ${g.left[g.current]}`, advice };
 }
 
 // Each game has its own saved game, so one game does not replace a different game.
@@ -24,10 +45,9 @@ const MODES = {
     about: p => `${p.name}: ${p.start}, ${p.doubleOut ? 'double to finish' : 'any finish'}`,
     score: (g, i) => g.left[i],
     total: g => g.turn.reduce((sum, d) => sum + value(d), 0),
-    result: last => last.bust ? 'BUST' : last.score,
-    prompt: g => finish(g) ? `finish with ${finish(g).map(label).join(', ')}` : 'throw',
-    targets: g => finish(g)?.slice(0, 1) ?? null,
-    hint: finish,
+    guide: guidance,
+    targets: g => nextDarts(g)?.slice(0, 1) ?? null,
+    hint: nextDarts,
     lastText: last => last.bust ? 'Bust' : last.score,
     sayResult: last => last.bust ? 'Bust' : last.score || 'No score',
     sayNext: g => `You need ${g.left[g.current]}.`,
@@ -146,7 +166,9 @@ function add(dart) {
   store();
   draw();
   const { winner } = mode.replay(game.players, game.darts, game.options);
-  if (winner !== null && !addGame(mode.id, game, winner)) $('message').textContent += ' The iPhone did not save the game in the history.';
+  if (winner !== null && !addGame(mode.id, game, winner)) {
+    ($('message').querySelector('.advice') ?? $('message')).append(' The iPhone did not save the game in the history.');
+  }
   if (settings.speech) announce(dart);
 }
 
@@ -241,6 +263,27 @@ function showActive() {
   area.scrollTop += (b.top + b.bottom - a.top - a.bottom) / 2;
 }
 
+// 301 and 501 have a guidance panel. The other games have one message.
+function drawMessage(g) {
+  const panel = $('message');
+  panel.classList.toggle('guide', Boolean(mode.guide));
+  if (mode.guide) {
+    const { name, text, advice } = mode.guide(g);
+    const needs = span('needs', '');
+    needs.append(span('who', name), ` ${text}`);
+    panel.replaceChildren(needs, span('advice', advice));
+    return;
+  }
+  const name = game.players[g.current].name;
+  let message = `${name}: ${mode.prompt(g)}`;
+  if (g.winner !== null) message = `${game.players[g.winner].name} wins!`;
+  else if (g.last && !g.turn.length) {
+    const who = game.players[g.last.player].name;
+    message = `${who}: ${mode.result(g.last)} (${g.last.darts.map(label).join(', ')}). Next: ${name}`;
+  }
+  panel.textContent = message;
+}
+
 function draw() {
   const g = mode.replay(game.players, game.darts, game.options);
   $('scores').replaceChildren(...(mode.drawScores ?? drawBoxes)(g));
@@ -252,14 +295,7 @@ function draw() {
     return span(next ? 'slot hint' : 'slot', next ? label(next) : '–');
   }),
     span('total', mode.total(g)));
-  const name = game.players[g.current].name;
-  let message = `${name}: ${mode.prompt(g)}`;
-  if (g.winner !== null) message = `${game.players[g.winner].name} wins!`;
-  else if (g.last && !g.turn.length) {
-    const who = game.players[g.last.player].name;
-    message = `${who}: ${mode.result(g.last)} (${g.last.darts.map(label).join(', ')}). Next: ${name}`;
-  }
-  $('message').textContent = message;
+  drawMessage(g);
   // Make the targets bright when the game has them.
   const aim = g.winner === null ? mode.targets(g) : null;
   $('board').classList.toggle('aim', aim !== null);

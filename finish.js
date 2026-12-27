@@ -49,3 +49,25 @@ function search(left, count, doubleOut) {
   const last = doubleOut ? [best.pop()] : [];
   return [...best.sort((a, b) => value(b) - value(a)), ...last];
 }
+
+// One dart that prepares a finish, for a score that has no finish with the darts left.
+// The result is { dart, leaves }, or null if the score is more than 230.
+const GOOD_LEAVES = [32, 40, 16, 36, 24, 20, 8];
+export function setUp(left, doubleOut) {
+  if (left > 230 || left < 2) return null;
+  const advise = (n, m) => ({ dart: { n, m }, leaves: left - n * m });
+  // Singles are easier, so examine all singles before the trebles.
+  for (const m of [1, 3]) {
+    if (doubleOut) {
+      for (const leaves of GOOD_LEAVES) {
+        const n = (left - leaves) / m;
+        if (Number.isInteger(n) && n >= 1 && n <= 20) return advise(n, m);
+      }
+    } else {
+      for (let n = 20; n >= 1; n--) if (left - n * m >= 1 && left - n * m <= 20) return advise(n, m);
+    }
+  }
+  // Leave the highest even number.
+  if (doubleOut && left < 62) return advise(left % 2 ? 1 : 2, 1);
+  return advise(20, 3);
+}

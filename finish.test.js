@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suggest } from './finish.js';
+import { suggest, setUp } from './finish.js';
 import { label, value, isBust } from './rules.js';
 
 const text = (...args) => suggest(...args)?.map(label).join(' ') ?? null;
@@ -48,5 +48,31 @@ test('each suggestion is a correct finish, and no possible finish is absent', ()
         assert.equal(rest, 0);
       }
     }
+  }
+});
+
+test('set-up advice', () => {
+  const cases = [
+    [100, 1, true, 'T20', 40], [70, 1, true, 'T10', 40], [45, 1, true, 'S13', 32], [7, 1, true, 'S1', 6],
+    [171, 3, true, 'T20', 111], [229, 3, true, 'T20', 169], [90, 1, false, 'T20', 30], [23, 1, false, 'S20', 3],
+    // Singles are before trebles.
+    [53, 1, true, 'S13', 40], [56, 1, true, 'S16', 40], [59, 1, true, 'S19', 40], [70, 1, false, 'T20', 10],
+  ];
+  for (const [left, count, doubleOut, dart, leaves] of cases) {
+    assert.equal(suggest(left, count, doubleOut), null, `${left} has no finish`);
+    const advice = setUp(left, doubleOut);
+    assert.deepEqual([label(advice.dart), advice.leaves], [dart, leaves], String(left));
+  }
+  assert.equal(setUp(231, true), null);
+  assert.equal(setUp(231, false), null);
+});
+
+test('set-up advice is always safe, and is not a double or the bull', () => {
+  for (const doubleOut of [true, false]) for (const count of [1, 2, 3]) for (let left = 2; left <= 230; left++) {
+    if (suggest(left, count, doubleOut)) continue;
+    const { dart, leaves } = setUp(left, doubleOut);
+    assert.ok(dart.m !== 2 && dart.n !== 25);
+    assert.equal(leaves, left - value(dart));
+    assert.ok(leaves >= (doubleOut ? 2 : 1), `${left}`);
   }
 });

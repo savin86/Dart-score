@@ -3,7 +3,7 @@ import { initGames } from './game.js';
 import { say, sayRecorded, loadVoice, hush, releaseAudio, stayAwake, canStayAwake } from './device.js';
 import { initHistory, drawHistory } from './history-view.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;

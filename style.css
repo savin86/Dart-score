@@ -89,3 +89,9 @@ dd { margin:0; font-weight:600; text-align:right; }
 .result { margin:0; font-weight:600; }
 nav button { padding:8px 4px; }
 .check:has(input:disabled) { opacity:.5; }
+
+/* Guidance panel for 301 and 501. The height is fixed, so the board does not move. */
+#message.guide { height:56px; min-height:0; flex-direction:column; justify-content:flex-start; overflow:hidden; }
+.needs { display:flex; max-width:100%; font-size:1.4rem; line-height:30px; font-weight:700; white-space:pre; }
+.who { overflow:hidden; text-overflow:ellipsis; }
+.advice { font-size:1.05rem; line-height:26px; color:var(--green); white-space:nowrap; }

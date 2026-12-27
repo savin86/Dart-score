@@ -15,7 +15,7 @@ The owner reviews each stage. Write all text in Simplified Technical English, fo
 - No real names in the code (public repository).
 
 ## Stages
-0 GitHub (done) · 1 foundation (done) · 2 301/501 (version 0.2.0) · 3 Around the Clock (version 0.3.0) · 4 Cricket (version 0.4.0) · 5 Killer (version 0.5.0) · 6 suggestions and speech (version 0.6.0) · 7 history and statistics (version 0.7.0) · 8 family test (done) · 9 speech for each dart and silent mode (version 0.8.1) · 10 last turn and screen fit (version 0.9.0) · 11 guidance for 301/501 · 12 game start · 13 "Tap again" reset, numbers on a win, backup date · 14 match play.
+0 GitHub (done) · 1 foundation (done) · 2 301/501 (version 0.2.0) · 3 Around the Clock (version 0.3.0) · 4 Cricket (version 0.4.0) · 5 Killer (version 0.5.0) · 6 suggestions and speech (version 0.6.0) · 7 history and statistics (version 0.7.0) · 8 family test (done) · 9 speech for each dart and silent mode (version 0.8.1) · 10 last turn and screen fit (version 0.9.0) · 11 guidance for 301/501 (version 0.10.0) · 12 game start · 13 "Tap again" reset, numbers on a win, backup date · 14 match play.
 
 ## Speech in silent mode
 The iPhone can stop `speechSynthesis` in silent mode, also with `audioSession` = 'playback' (owner test, version 0.8.0). `voice.js` plays recorded clips in an audio element. If you change spoken text, `voice.test.js` must pass. Make new clips with `tools/make-voice.py`.
