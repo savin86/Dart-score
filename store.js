@@ -4,7 +4,7 @@ export const MAX_PLAYERS = 8;
 export const START_SCORES = [101, 201, 301, 501];
 
 export function defaults() {
-  return { players: [], settings: { cricketPoints: true, killerLives: 3, killerSelfHit: false, speech: true, keepAwake: true } };
+  return { players: [], settings: { cricketPoints: true, killerLives: 3, killerSelfHit: false, speech: true, silentMode: false, keepAwake: true } };
 }
 
 // Read saved text. Damaged or unknown values go back to the defaults.
@@ -29,6 +29,7 @@ export function parse(text) {
   if ([1, 2, 3, 4, 5].includes(s.killerLives)) state.settings.killerLives = s.killerLives;
   if (typeof s.killerSelfHit === 'boolean') state.settings.killerSelfHit = s.killerSelfHit;
   if (typeof s.speech === 'boolean') state.settings.speech = s.speech;
+  if (typeof s.silentMode === 'boolean') state.settings.silentMode = s.silentMode;
   if (typeof s.keepAwake === 'boolean') state.settings.keepAwake = s.keepAwake;
   return state;
 }

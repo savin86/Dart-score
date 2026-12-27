@@ -1,12 +1,25 @@
 // Speech and screen lock. If the browser does not have a function, the app continues without it.
 let utterance = null;
 
-export function say(text) {
+// 'playback' lets the iPhone speak in silent mode. 'auto' is the usual condition.
+export const canUseSilentMode = 'audioSession' in navigator;
+function setAudio(type) {
+  try { if (canUseSilentMode && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch {}
+}
+export const releaseAudio = () => setAudio('auto');
+
+// Call this in the tap handler. Set the audio type before the speech starts.
+export function say(text, silentMode = false, whenDone = null) {
   const speech = window.speechSynthesis;
   if (!speech || !text) return;
   hush();
   utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'en-GB';
+  if (whenDone) {
+    const mine = utterance;
+    mine.onend = mine.onerror = () => { if (utterance === mine) whenDone(); };
+  }
+  setAudio(silentMode ? 'playback' : 'auto');
   speech.speak(utterance);
 }
 

@@ -7,6 +7,10 @@ test('damaged data gives the defaults', () => {
   assert.deepEqual(parse(null), defaults());
 });
 
+test('silent mode is off in old saved data', () => {
+  assert.equal(parse('{"settings":{"speech":true}}').settings.silentMode, false);
+});
+
 test('players are added with limits', () => {
   const s = defaults();
   assert.equal(addPlayer(s, '  A  ', '1'), '');
@@ -24,6 +28,7 @@ test('saved data reads back unchanged', () => {
   s.players[0].doubleOut = true;
   s.settings.killerLives = 5;
   s.settings.speech = false;
+  s.settings.silentMode = true;
   s.settings.keepAwake = false;
   assert.deepEqual(parse(JSON.stringify(s)), s);
 });

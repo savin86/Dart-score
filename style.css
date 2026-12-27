@@ -75,3 +75,4 @@ dt { color:var(--mute); }
 dd { margin:0; font-weight:600; text-align:right; }
 .result { margin:0; font-weight:600; }
 nav button { padding:8px 4px; }
+.check:has(input:disabled) { opacity:.5; }

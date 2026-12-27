@@ -1,9 +1,9 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
 import { initGames } from './game.js';
-import { say, hush, stayAwake, canStayAwake } from './device.js';
+import { say, hush, releaseAudio, canUseSilentMode, stayAwake, canStayAwake } from './device.js';
 import { initHistory, drawHistory } from './history-view.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -59,17 +59,28 @@ $('add-form').addEventListener('submit', event => {
 drawPlayers();
 
 // Settings
-const switches = ['cricketPoints', 'killerSelfHit', 'speech', 'keepAwake'];
+const switches = ['cricketPoints', 'killerSelfHit', 'speech', 'silentMode', 'keepAwake'];
 function drawSettings() {
   for (const id of switches) $(id).checked = state.settings[id];
   $('killerLives').value = state.settings.killerLives;
+  $('silentMode').disabled = !state.settings.speech;
 }
 for (const id of switches) $(id).addEventListener('change', () => { state.settings[id] = $(id).checked; save(); });
 $('killerLives').addEventListener('change', () => { state.settings.killerLives = Number($('killerLives').value); save(); });
 drawSettings();
 initHistory(state, () => { save(); drawPlayers(); drawSettings(); });
-// Speak immediately, so the user hears that the switch operates.
-$('speech').addEventListener('change', () => { if ($('speech').checked) say('Speech is on'); else hush(); });
+// Speak immediately, so the user hears that the switch operates. Then release the audio.
+const test = text => say(text, state.settings.silentMode, releaseAudio);
+$('speech').addEventListener('change', () => {
+  drawSettings();
+  if ($('speech').checked) test('Speech is on');
+  else { hush(); releaseAudio(); }
+});
+$('silentMode').addEventListener('change', () => {
+  if ($('silentMode').checked) test('Speech in silent mode is on');
+  else { hush(); releaseAudio(); }
+});
+if (!canUseSilentMode) $('silent-note').textContent = 'This software cannot speak in silent mode.';
 if (!canStayAwake) $('awake-note').textContent = 'This iPhone software cannot keep the screen on.';
 $('version').textContent = `Version ${VERSION}`;
 
@@ -86,6 +97,7 @@ function show(view, title = titles[view]) {
   document.body.classList.toggle('playing', view === 'game');
   $('title').textContent = title;
   if (view === 'history') drawHistory();
+  if (view !== 'game') releaseAudio();
   stayAwake(view === 'game' && state.settings.keepAwake);
   window.scrollTo(0, 0);
 }

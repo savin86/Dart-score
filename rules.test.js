@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, isBust, label } from './rules.js';
+import { replay, isBust, label, spoken } from './rules.js';
 
 const T = n => ({ n, m: 3 }), D = n => ({ n, m: 2 }), S = n => ({ n, m: 1 });
 const one = (start, doubleOut = false) => [{ start, doubleOut }];
@@ -41,4 +41,8 @@ test('undo gives the earlier state', () => {
 
 test('labels', () => {
   assert.deepEqual([T(20), D(25), S(25), { n: 0, m: 1 }].map(label), ['T20', 'Bull', '25', 'Miss']);
+});
+
+test('spoken darts', () => {
+  assert.deepEqual([T(20), D(16), S(20), S(25), D(25), { n: 0, m: 1 }].map(spoken), ['triple 20', 'double 16', '20', '25', 'bull', 'miss']);
 });

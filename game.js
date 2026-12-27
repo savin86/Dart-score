@@ -1,5 +1,5 @@
 // Game screens for all games.
-import { replay, label, value } from './rules.js';
+import { replay, label, value, spoken } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
@@ -29,7 +29,7 @@ const MODES = {
     targets: g => finish(g)?.slice(0, 1) ?? null,
     hint: finish,
     sayResult: last => last.bust ? 'Bust' : last.score || 'No score',
-    sayNext: g => finish(g) ? `You need ${g.left[g.current]}` : '',
+    sayNext: g => `You need ${g.left[g.current]}.`,
   },
   clock: {
     id: 'clock',
@@ -144,18 +144,20 @@ function add(dart) {
   draw();
   const { winner } = mode.replay(game.players, game.darts, game.options);
   if (winner !== null && !addGame(mode.id, game, winner)) $('message').textContent += ' The iPhone did not save the game in the history.';
-  if (settings.speech) announce();
+  if (settings.speech) announce(dart);
 }
 
-// Speak at the end of each turn, and when a player wins.
-function announce() {
+// Speak each dart. The last dart and the turn result are one text, because new speech stops the speech before it.
+function announce(dart) {
   const g = mode.replay(game.players, game.darts, game.options);
-  if (g.winner !== null) say(`${game.players[g.winner].name} wins!`);
-  else if (g.last && !g.turn.length) {
-    const result = String((mode.sayResult ?? mode.result)(g.last)).toLowerCase();
+  const parts = [`${spoken(dart)}.`];
+  if (g.winner !== null) parts.push(`${game.players[g.winner].name} wins!`);
+  else if (!g.turn.length) {
+    const result = mode.sayResult ? mode.sayResult(g.last) : mode.result(g.last).toLowerCase();
     const next = game.players.length > 1 ? `Next: ${game.players[g.current].name}.` : '';
-    say([`${result}.`, next, mode.sayNext?.(g)].filter(Boolean).join(' '));
+    parts.push(`${result}.`, next, mode.sayNext?.(g));
   }
+  say(parts.filter(Boolean).join(' '), settings.silentMode);
 }
 
 function span(className, textContent) {

@@ -1,5 +1,5 @@
 // Change VERSION with each release, together with app.js.
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const PREFIX = 'dart-score-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'game.js', 'rules.js', 'clock.js', 'cricket.js', 'killer.js', 'finish.js', 'device.js', 'history.js', 'history-view.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];

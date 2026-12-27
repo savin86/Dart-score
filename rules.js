@@ -8,6 +8,13 @@ export function label(d) {
   return 'SDT'[d.m - 1] + d.n;
 }
 
+// The words for speech.
+export function spoken(d) {
+  if (d.n === 0) return 'miss';
+  if (d.n === 25) return d.m === 2 ? 'bull' : '25';
+  return ['', 'double ', 'triple '][d.m - 1] + d.n;
+}
+
 export function isBust(left, dart, doubleOut) {
   const after = left - value(dart);
   if (after < 0) return true;
