@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, isBust, label, spoken } from './rules.js';
+import { replay, isBust, label, spoken, orderFrom } from './rules.js';
 
 const T = n => ({ n, m: 3 }), D = n => ({ n, m: 2 }), S = n => ({ n, m: 1 });
 const one = (start, doubleOut = false) => [{ start, doubleOut }];
@@ -56,4 +56,12 @@ test('last turn of each player, with a bust, undo and a win', () => {
   assert.deepEqual(show(darts.slice(0, -1)), [60, 60]);
   assert.deepEqual(show(darts.slice(0, -2)), [60, null]);
   assert.deepEqual(show([...darts.slice(0, -1), S(1), D(20)]), [41, 60]);
+});
+
+test('order of play from the starter', () => {
+  const list = ['A', 'B', 'C', 'D'];
+  assert.equal(orderFrom(list, 2).join(''), 'CDAB');
+  assert.equal(orderFrom(list, 0).join(''), 'ABCD');
+  assert.equal(orderFrom(list, 3).join(''), 'DABC');
+  assert.equal(list.join(''), 'ABCD');
 });

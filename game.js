@@ -1,5 +1,5 @@
 // Game screens for all games.
-import { replay, label, value, spoken } from './rules.js';
+import { replay, label, value, spoken, orderFrom } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
@@ -42,7 +42,9 @@ const MODES = {
     title: TITLES.x01,
     key: 'dart-score:game',
     replay,
-    about: p => `${p.name}: ${p.start}, ${p.doubleOut ? 'double to finish' : 'any finish'}`,
+    about: p => p.name,
+    playerFields: true,
+    askStarter: true,
     score: (g, i) => g.left[i],
     total: g => g.turn.reduce((sum, d) => sum + value(d), 0),
     guide: guidance,
@@ -178,6 +180,14 @@ function announce(dart) {
   else say(speechText(dart, name => `Next: ${name}.`, name => `${name} wins!`));
 }
 
+// Speak at the start of a 301 or 501 game.
+function sayStart() {
+  if (!settings.speech) return;
+  const [first] = game.players, need = `You need ${first.start}.`;
+  if (settings.silentMode) sayRecorded(need);
+  else say(game.players.length > 1 ? `${first.name} starts. ${need}` : need);
+}
+
 // The recorded voice cannot say names, so the caller gives the words for them.
 function speechText(dart, nextWords, winWords) {
   const g = mode.replay(game.players, game.darts, game.options);
@@ -305,7 +315,7 @@ function draw() {
   $('undo').disabled = !game.darts.length;
 }
 
-export function initGames(state, showView) {
+export function initGames(state, showView, playerFields) {
   show = showView;
   settings = state.settings;
   drawBoard();
@@ -318,6 +328,14 @@ export function initGames(state, showView) {
       row.className = 'check';
       const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: p.id, checked: true });
       row.append(box, mode.about(p));
+      if (mode.playerFields) {
+        // The start score and the finish rule show only for a selected player.
+        const fields = playerFields(p), item = document.createElement('div');
+        item.className = 'pick-player';
+        item.append(row, fields);
+        box.addEventListener('change', () => { fields.hidden = !box.checked; });
+        return item;
+      }
       if (!mode.numbers) return row;
       const select = document.createElement('select');
       select.dataset.id = p.id;
@@ -363,12 +381,49 @@ export function initGames(state, showView) {
       $('start').textContent = 'Tap again to replace the last game';
       return;
     }
+    if (mode.askStarter && players.length > 1) askStarter(players);
+    else begin(players);
+  });
+
+  const begin = players => {
     game = { id: newId(), players, darts: [], options: mode.options?.(state.settings) };
     store(); draw(); show('game', mode.title); showActive();
+    if (mode.askStarter) sayStart();
+  };
+
+  // "Who starts?" The last game stays in memory until a starter is selected.
+  let ready = [], flip = null;
+  function askStarter(players) {
+    ready = players;
+    flip = null;
+    $('starter-panel').hidden = true;
+    for (const id of methods) $(id).removeAttribute('aria-pressed');
+    show('starter', mode.title);
+  }
+  const methods = ['by-bull', 'by-coin', 'by-hand'];
+  const button = (text, action) => {
+    const node = Object.assign(document.createElement('button'), { type: 'button', className: 'wide', textContent: text });
+    node.addEventListener('click', action);
+    return node;
+  };
+  const showMethod = (id, text, buttons) => {
+    for (const other of methods) $(other).setAttribute('aria-pressed', other === id);
+    $('starter-text').textContent = text;
+    $('starter-text').classList.toggle('starter-name', id === 'by-coin');
+    $('starter-buttons').replaceChildren(...buttons);
+    $('starter-panel').hidden = false;
+  };
+  const names = () => ready.map((p, i) => button(p.name, () => begin(orderFrom(ready, i))));
+  $('by-bull').addEventListener('click', () => showMethod('by-bull', 'Each player throws 1 dart at the bull. Tap the name of the closest player.', names()));
+  $('by-hand').addEventListener('click', () => showMethod('by-hand', 'Tap the name of the player who starts.', names()));
+  $('by-coin').addEventListener('click', () => {
+    // One flip for each game, so the result is fair.
+    flip ??= Math.floor(Math.random() * ready.length);
+    showMethod('by-coin', `${ready[flip].name} starts`, [button('Start game', () => begin(orderFrom(ready, flip)))]);
   });
   $('resume').addEventListener('click', () => { draw(); show('game', mode.title); showActive(); });
   $('miss').addEventListener('click', () => add({ n: 0, m: 1 }));
   $('undo').addEventListener('click', () => { hush(); removeGame(game.id); game.darts.pop(); store(); draw(); });
-  $('again').addEventListener('click', () => { game.id = newId(); game.darts = []; game.players.push(game.players.shift()); store(); draw(); });
+  $('again').addEventListener('click', () => { game.id = newId(); game.darts = []; game.players.push(game.players.shift()); store(); draw(); if (mode.askStarter) sayStart(); });
   $('leave').addEventListener('click', () => { hush(); show('games'); });
 }

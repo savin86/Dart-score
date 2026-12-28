@@ -47,3 +47,6 @@ export function replay(players, darts) {
   }
   return { left, current, turn, winner, last, lasts };
 }
+
+// Keep the list order and begin at the starter. Example: C, D, A, B.
+export const orderFrom = (players, starter) => [...players.slice(starter), ...players.slice(0, starter)];

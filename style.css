@@ -95,3 +95,11 @@ nav button { padding:8px 4px; }
 .needs { display:flex; max-width:100%; font-size:1.4rem; line-height:30px; font-weight:700; white-space:pre; }
 .who { overflow:hidden; text-overflow:ellipsis; }
 .advice { font-size:1.05rem; line-height:26px; color:var(--green); white-space:nowrap; }
+
+/* Game start */
+.pick-player { padding-bottom:10px; margin-bottom:6px; border-bottom:1px solid var(--line); }
+.option { background:var(--card); color:var(--ink); border:1px solid var(--line); }
+.option[aria-pressed=true] { border:2px solid var(--green); color:var(--green); }
+#starter-text { margin:0 0 4px; }
+.starter-name { font-size:1.5rem; font-weight:700; text-align:center; }
+#starter-buttons .wide { overflow:hidden; text-overflow:ellipsis; }

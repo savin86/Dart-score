@@ -3,7 +3,7 @@ import { initGames } from './game.js';
 import { say, sayRecorded, loadVoice, hush, releaseAudio, stayAwake, canStayAwake } from './device.js';
 import { initHistory, drawHistory } from './history-view.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -22,11 +22,18 @@ function el(tag, props = {}, ...children) {
 }
 
 // Players
-function choice(label, options, value, onChange) {
+function choice(label, options, value, onChange, after) {
   const select = el('select', {}, ...options.map(([v, text]) => el('option', { value: v, textContent: text })));
   select.value = value;
-  select.addEventListener('change', () => { onChange(select.value); save(); });
+  select.addEventListener('change', () => { onChange(select.value); save(); after?.(); });
   return el('label', {}, label, select);
+}
+
+// The start score and the finish rule of one player, for the Players screen and the setup screen.
+function playerFields(p, after) {
+  return el('div', { className: 'pair' },
+    choice('Start score', START_SCORES.map(n => [n, n]), p.start, v => { p.start = Number(v); }, after),
+    choice('Finish rule', [['any', 'Any segment'], ['double', 'Double']], p.doubleOut ? 'double' : 'any', v => { p.doubleOut = v === 'double'; }, after));
 }
 
 function drawPlayers() {
@@ -41,9 +48,7 @@ function drawPlayers() {
     });
     return el('li', {},
       el('div', { className: 'head' }, el('h2', { textContent: p.name }), remove),
-      el('div', { className: 'pair' },
-        choice('Start score', START_SCORES.map(n => [n, n]), p.start, v => { p.start = Number(v); }),
-        choice('Finish rule', [['any', 'Any segment'], ['double', 'Double']], p.doubleOut ? 'double' : 'any', v => { p.doubleOut = v === 'double'; })));
+      playerFields(p));
   }));
 }
 
@@ -88,7 +93,7 @@ if (!canStayAwake) $('awake-note').textContent = 'This iPhone software cannot ke
 $('version').textContent = `Version ${VERSION}`;
 
 // Navigation
-const titles = { games: 'Dart Score', players: 'Players', history: 'History', settings: 'Settings', setup: '', game: '' };
+const titles = { games: 'Dart Score', players: 'Players', history: 'History', settings: 'Settings', setup: '', starter: '', game: '' };
 function show(view, title = titles[view]) {
   for (const name of Object.keys(titles)) $(`view-${name}`).hidden = name !== view;
   for (const button of document.querySelectorAll('nav button')) {
@@ -105,7 +110,7 @@ function show(view, title = titles[view]) {
   window.scrollTo(0, 0);
 }
 for (const button of document.querySelectorAll('nav button')) button.addEventListener('click', () => show(button.dataset.view));
-initGames(state, show);
+initGames(state, show, p => playerFields(p, drawPlayers));
 
 // Offline copy and updates
 navigator.storage?.persist?.();
