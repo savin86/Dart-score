@@ -27,10 +27,12 @@ export function replay(players, darts) {
   const left = players.map(p => p.start);
   let current = 0, turn = [], atStart = left[0], winner = null, last = null;
   const lasts = players.map(() => null); // the last complete turn of each player
+  const thrown = players.map(() => 0); // the number of darts of each player
   for (const dart of darts) {
     if (winner !== null) break;
     const bust = isBust(left[current], dart, players[current].doubleOut);
     turn.push(dart);
+    thrown[current]++;
     if (!bust) left[current] -= value(dart);
     if (!bust && left[current] === 0) {
       winner = current;
@@ -45,8 +47,11 @@ export function replay(players, darts) {
       turn = [];
     }
   }
-  return { left, current, turn, winner, last, lasts };
+  return { left, current, turn, winner, last, lasts, thrown };
 }
+
+// Points for each 3 darts, or null before the first dart.
+export const average = (points, darts) => darts ? points / darts * 3 : null;
 
 // Keep the list order and begin at the starter. Example: C, D, A, B.
 export const orderFrom = (players, starter) => [...players.slice(starter), ...players.slice(0, starter)];

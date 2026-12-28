@@ -9,9 +9,11 @@ export function replayKiller(players, darts, { lives: startLives = 3, selfHit = 
   const newTurn = () => ({ darts: [], became: false, removed: 0, own: 0 });
   let current = 0, now = newTurn(), winner = null, last = null;
   const lasts = players.map(() => null); // the last complete turn of each player
+  const thrown = players.map(() => 0); // the number of darts of each player
 
   for (const dart of darts) {
     now.darts.push(dart);
+    thrown[current]++;
     const hit = dart.m === 2 ? players.findIndex(p => p.number === dart.n) : -1;
     if (hit === current) {
       if (!killer[current]) { killer[current] = true; now.became = true; }
@@ -37,5 +39,5 @@ export function replayKiller(players, darts, { lives: startLives = 3, selfHit = 
   const useful = killer[current]
     ? players.filter((_, i) => i !== current && lives[i] > 0).map(p => p.number)
     : [players[current].number];
-  return { lives, killer, current, turn: now.darts, removed: now.removed, winner, last, lasts, useful };
+  return { lives, killer, current, turn: now.darts, removed: now.removed, winner, last, lasts, thrown, useful };
 }

@@ -10,12 +10,14 @@ export function replayCricket(players, darts, { points: usePoints = true } = {})
   const points = players.map(() => 0);
   let current = 0, turn = [], hits = 0, scored = 0, winner = null, last = null;
   const lasts = players.map(() => null); // the last complete turn of each player
+  const thrown = players.map(() => 0); // the number of darts of each player
 
   const open = (player, n) => marks[player][n] < CLOSED;
   const canScore = (player, n) => usePoints && players.some((_, i) => i !== player && open(i, n));
 
   for (const dart of darts) {
     turn.push(dart);
+    thrown[current]++;
     if (NUMBERS.includes(dart.n)) {
       const closing = Math.min(dart.m, CLOSED - marks[current][dart.n]);
       marks[current][dart.n] += closing;
@@ -43,5 +45,5 @@ export function replayCricket(players, darts, { points: usePoints = true } = {})
   }
   // The numbers that are useful for the current player.
   const useful = NUMBERS.filter(n => open(current, n) || canScore(current, n));
-  return { marks, points, current, turn, hits, scored, winner, last, lasts, useful };
+  return { marks, points, current, turn, hits, scored, winner, last, lasts, thrown, useful };
 }

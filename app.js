@@ -1,9 +1,10 @@
 import { KEY, START_SCORES, parse, addPlayer } from './store.js';
+import { confirmTap } from './confirm.js';
 import { initGames } from './game.js';
 import { say, sayRecorded, loadVoice, hush, releaseAudio, stayAwake, canStayAwake } from './device.js';
 import { initHistory, drawHistory } from './history-view.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 const $ = id => document.getElementById(id);
 
 let saved = null;
@@ -40,8 +41,7 @@ function drawPlayers() {
   $('players').replaceChildren(...state.players.map(p => {
     const remove = el('button', { type: 'button', className: 'remove', textContent: 'Remove' });
     remove.addEventListener('click', () => {
-      // Two taps, to prevent an accidental removal.
-      if (remove.textContent === 'Remove') { remove.textContent = 'Tap again'; return; }
+      if (!confirmTap(remove)) return;
       state.players = state.players.filter(other => other !== p);
       save();
       drawPlayers();

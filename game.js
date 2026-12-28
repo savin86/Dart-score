@@ -1,10 +1,11 @@
 // Game screens for all games.
-import { replay, label, value, spoken, orderFrom } from './rules.js';
+import { replay, label, value, spoken, orderFrom, average } from './rules.js';
 import { replayClock, target, targetLabel } from './clock.js';
 import { NUMBERS, replayCricket } from './cricket.js';
 import { replayKiller } from './killer.js';
 import { suggest, setUp } from './finish.js';
 import { say, sayRecorded, hush } from './device.js';
+import { confirmTap, disarm } from './confirm.js';
 import { TITLES } from './history.js';
 import { addGame, removeGame } from './history-view.js';
 
@@ -50,6 +51,7 @@ const MODES = {
     guide: guidance,
     targets: g => nextDarts(g)?.slice(0, 1) ?? null,
     hint: nextDarts,
+    average: (g, i) => average(game.players[i].start - g.left[i], g.thrown[i]),
     lastText: last => last.bust ? 'Bust' : last.score,
     sayResult: last => last.bust ? 'Bust' : last.score || 'No score',
     sayNext: g => `You need ${g.left[g.current]}.`,
@@ -205,16 +207,22 @@ function span(className, textContent) {
   return Object.assign(document.createElement('span'), { className, textContent });
 }
 
-// The last turn of a player, for example "Last: 60".
+// The lines below the score, for example "Last: 60".
 function lastTurn(g, i) {
   const last = g.lasts[i];
-  return span('last', `Last: ${last ? (mode.lastText ?? mode.result)(last) : '–'}`);
+  const lines = [span('last', `Last: ${last ? (mode.lastText ?? mode.result)(last) : '–'}`)];
+  // After a win, also show the numbers of the game.
+  if (g.winner !== null) {
+    if (mode.average) lines.push(span('last', `Average: ${mode.average(g, i)?.toFixed(1) ?? '–'}`));
+    lines.push(span('last', `Darts: ${g.thrown[i]}`));
+  }
+  return lines;
 }
 
 function drawBoxes(g) {
   return game.players.map((p, i) => {
     const box = span(i === (g.winner ?? g.current) ? 'score active' : 'score', '');
-    box.append(span('name', p.name), span('left', mode.score(g, i)), lastTurn(g, i));
+    box.append(span('name', p.name), span('left', mode.score(g, i)), ...lastTurn(g, i));
     return box;
   });
 }
@@ -229,7 +237,7 @@ function drawLives(g) {
     dots.setAttribute('role', 'img');
     dots.setAttribute('aria-label', `${lives} of ${total} lives`);
     box.append(span('name', p.name), span('left', p.number), dots,
-      span('status', lives === 0 ? 'Out' : g.killer[i] ? 'Killer' : '–'), lastTurn(g, i));
+      span('status', lives === 0 ? 'Out' : g.killer[i] ? 'Killer' : '–'), ...lastTurn(g, i));
     return box;
   });
 }
@@ -250,7 +258,7 @@ function drawMarks(g) {
     const row = body.insertRow();
     if (i === (g.winner ?? g.current)) row.className = 'active';
     const who = cell('th');
-    who.append(span('name', p.name), lastTurn(g, i));
+    who.append(span('name', p.name), ...lastTurn(g, i));
     row.append(who);
     for (const n of NUMBERS) {
       const count = g.marks[i][n], td = cell('td');
@@ -350,7 +358,7 @@ export function initGames(state, showView, playerFields) {
     $('start').disabled = !state.players.length;
     $('setup-note').textContent = state.players.length ? mode.note?.(state.settings) ?? '' : 'Add players first, on the Players screen.';
     $('resume').hidden = !game;
-    $('start').textContent = 'Start a new game';
+    disarm($('start'));
   };
 
   for (const [name, m] of Object.entries(MODES)) {
@@ -377,10 +385,8 @@ export function initGames(state, showView, playerFields) {
       if (same) { $('setup-note').textContent = `Two players have the number ${same.number}. Select a different number.`; return; }
     }
     // A second tap is necessary before an unfinished game is replaced.
-    if (game?.darts.length && mode.replay(game.players, game.darts, game.options).winner === null && $('start').textContent !== 'Tap again to replace the last game') {
-      $('start').textContent = 'Tap again to replace the last game';
-      return;
-    }
+    if (game?.darts.length && mode.replay(game.players, game.darts, game.options).winner === null
+      && !confirmTap($('start'), 'Tap again to replace the last game')) return;
     if (mode.askStarter && players.length > 1) askStarter(players);
     else begin(players);
   });

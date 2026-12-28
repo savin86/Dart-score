@@ -1,4 +1,5 @@
 // History screen, statistics and backup buttons.
+import { confirmTap } from './confirm.js';
 import { TITLES, makeRecord, parseHistory, statistics, makeBackup, readBackup, mergeBackup } from './history.js';
 
 const KEY = 'dart-score:history';
@@ -40,18 +41,18 @@ function statCard(s) {
     el('dl', {}, ...rows.flatMap(([name, text]) => [el('dt', { textContent: name }), el('dd', { textContent: text })])));
 }
 
+const dateText = date => new Date(date).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 function gameCard(r) {
   const remove = el('button', { type: 'button', className: 'remove', textContent: 'Remove' });
   remove.addEventListener('click', () => {
-    // Two taps, to prevent an accidental removal.
-    if (remove.textContent === 'Remove') { remove.textContent = 'Tap again'; return; }
+    if (!confirmTap(remove)) return;
     removeGame(r.id);
     drawHistory();
   });
-  const date = new Date(r.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   return el('li', {},
     el('div', { className: 'head' }, el('h2', { textContent: TITLES[r.mode] }), remove),
-    el('p', { className: 'note', textContent: date }),
+    el('p', { className: 'note', textContent: dateText(r.date) }),
     el('p', { className: 'result', textContent: `Winner: ${r.players[r.winner].name}` }),
     el('p', { className: 'note', textContent: `Players: ${r.players.map(p => p.name).join(', ')}` }));
 }
@@ -64,7 +65,21 @@ export function drawHistory() {
   $('more').hidden = history.length <= shown;
 }
 
+// The date of the last successful export. It is not part of the backup, because it is for this phone only.
+const BACKUP_KEY = 'dart-score:last-backup';
+function drawBackupDate() {
+  let date = 0;
+  try { date = Number(localStorage.getItem(BACKUP_KEY)); } catch {}
+  $('backup-date').textContent = `Last backup: ${date > 0 ? dateText(date) : 'none'}`;
+}
+function backupDone(text) {
+  try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch {}
+  drawBackupDate();
+  $('backup-note').textContent = text;
+}
+
 export function initHistory(state, afterImport) {
+  drawBackupDate();
   $('more').addEventListener('click', () => { shown += PAGE; drawHistory(); });
 
   $('export').addEventListener('click', async () => {
@@ -74,7 +89,7 @@ export function initHistory(state, afterImport) {
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
-        $('backup-note').textContent = 'The backup file is ready.';
+        backupDone('The backup file is ready.');
         return;
       } catch (error) {
         if (error.name === 'AbortError') { $('backup-note').textContent = 'Export stopped.'; return; }
@@ -83,7 +98,7 @@ export function initHistory(state, afterImport) {
     const url = URL.createObjectURL(file);
     el('a', { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    $('backup-note').textContent = 'The backup file is in your downloads.';
+    backupDone('The backup file is in your downloads.');
   });
 
   $('import').addEventListener('click', () => $('import-file').click());

@@ -1,5 +1,5 @@
 // History, statistics and backup. No screen code here, so it can be tested.
-import { value, isBust } from './rules.js';
+import { value, isBust, average } from './rules.js';
 import { suggest } from './finish.js';
 import { MAX_PLAYERS, START_SCORES, parse } from './store.js';
 
@@ -113,7 +113,7 @@ export function statistics(history) {
   return [...all.values()]
     .map(s => ({
       ...s,
-      average: s.darts ? s.points / s.darts * 3 : null,
+      average: average(s.points, s.darts),
       finishRate: s.tries ? s.finishes / s.tries * 100 : null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));

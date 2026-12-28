@@ -16,8 +16,10 @@ export function replayClock(players, darts) {
   const steps = players.map(() => 0);
   let current = 0, turn = [], hits = 0, winner = null, last = null;
   const lasts = players.map(() => null); // the last complete turn of each player
+  const thrown = players.map(() => 0); // the number of darts of each player
   for (const dart of darts) {
     turn.push(dart);
+    thrown[current]++;
     if (dart.n === target(steps[current])) { steps[current]++; hits++; }
     if (steps[current] === STEPS) {
       winner = current;
@@ -31,5 +33,5 @@ export function replayClock(players, darts) {
       hits = 0;
     }
   }
-  return { steps, current, turn, hits, winner, last, lasts };
+  return { steps, current, turn, hits, winner, last, lasts, thrown };
 }

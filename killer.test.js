@@ -66,6 +66,7 @@ test('last turn of each player, also when the thrower does not win', () => {
   const darts = [D(5), D(7), D(7), ...miss];
   const show = (list, options) => replayKiller(two, list, options).lasts.map(t => t && t.removed);
   assert.deepEqual(show(darts), [2, 0]);
+  assert.deepEqual(replayKiller(two, darts.slice(0, -1)).thrown, [3, 2]);
   assert.deepEqual(show(darts.slice(0, -1)), [2, null]);
   const g = replayKiller(two, [D(5), D(5)], { lives: 1, selfHit: true });
   assert.equal(g.winner, 1);

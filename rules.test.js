@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, isBust, label, spoken, orderFrom } from './rules.js';
+import { replay, isBust, label, spoken, orderFrom, average } from './rules.js';
 
 const T = n => ({ n, m: 3 }), D = n => ({ n, m: 2 }), S = n => ({ n, m: 1 });
 const one = (start, doubleOut = false) => [{ start, doubleOut }];
@@ -64,4 +64,15 @@ test('order of play from the starter', () => {
   assert.equal(orderFrom(list, 0).join(''), 'ABCD');
   assert.equal(orderFrom(list, 3).join(''), 'DABC');
   assert.equal(list.join(''), 'ABCD');
+});
+
+test('darts and average of each player', () => {
+  const X = { n: 0, m: 1 };
+  const g = replay([{ start: 101 }, { start: 101 }, { start: 101 }], [T(20), S(1), X, T(20), T(20), X, X, X, D(20)]);
+  assert.equal(g.winner, 0);
+  assert.deepEqual(g.thrown, [4, 2, 3]);
+  assert.equal(average(101 - g.left[0], g.thrown[0]), 75.75);
+  // A bust gives no points, but its darts count.
+  assert.equal(average(101 - g.left[1], g.thrown[1]), 0);
+  assert.equal(average(0, 0), null);
 });

@@ -42,6 +42,7 @@ test('last turn of each player', () => {
   const darts = [S(1), S(2), S(5), S(9), S(9), S(9)];
   const show = list => replayClock([{}, {}], list).lasts.map(t => t && t.hits);
   assert.deepEqual(show(darts), [2, 0]);
+  assert.deepEqual(replayClock([{}, {}], darts.slice(0, -1)).thrown, [3, 2]);
   assert.deepEqual(show(darts.slice(0, -1)), [2, null]);
   assert.deepEqual(replayClock([{}], [...to20, S(25)]).lasts.map(t => t.hits), [3]);
 });
