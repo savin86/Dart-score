@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encode, decode, makeRecord, parseHistory, x01Numbers, statistics, makeBackup, readBackup, mergeBackup } from './history.js';
+import { encode, decode, makeRecord, parseHistory, x01Numbers, legsWon, statistics, makeBackup, readBackup, mergeBackup } from './history.js';
 import { defaults, addPlayer, MAX_PLAYERS } from './store.js';
 
 const T = n => ({ n, m: 3 }), D = n => ({ n, m: 2 }), S = n => ({ n, m: 1 }), X = S(0);
@@ -91,4 +91,23 @@ test('import keeps the player limit', () => {
 
 test('a file that is not a backup is refused', () => {
   for (const text of ['', '{}', 'null', '[]', '{"app":"other"}']) assert.equal(readBackup(text), null);
+});
+
+test('a match is one record, and the numbers use all legs', () => {
+  const player = name => ({ id: name, name, start: 101, doubleOut: false });
+  // Leg 1 (A, B): A wins. Leg 2 (B, A): B wins. Leg 3 (A, B): A wins.
+  const win = [T(20), S(1), D(20)];
+  const game = { id: 'm', bestOf: 3, options: {}, players: [player('A'), player('B')], darts: win, legs: [{ darts: win, winner: 0 }, { darts: [T(17), D(25)], winner: 1 }] };
+  const saved = makeRecord('x01', game, 0, 5);
+  assert.deepEqual([saved.players.map(p => p.name).join(''), saved.winner, saved.legs.length], ['AB', 0, 3]);
+  assert.deepEqual(legsWon(saved), [2, 1]);
+  assert.deepEqual(parseHistory(JSON.stringify([saved])), [saved]);
+  const [a, b] = statistics([saved]);
+  assert.deepEqual([a.played, a.matches, a.won, a.darts, a.points, a.high, a.finishes], [1, 1, 1, 6, 202, 101, 2]);
+  assert.deepEqual([b.played, b.matches, b.won, b.darts, b.points], [1, 1, 0, 2, 101]);
+  // The match ends in leg 2: the order of play is B, A, but the record has the order of leg 1.
+  const short = makeRecord('x01', { ...game, players: [player('B'), player('A')], legs: game.legs.slice(0, 1) }, 1, 5);
+  assert.deepEqual([short.players.map(p => p.name).join(''), short.winner], ['AB', 0]);
+  const bad = [{ ...saved, legs: [] }, { ...saved, bestOf: 4 }, { ...saved, mode: 'clock' }, { ...saved, legs: [{ darts: [999], winner: 0 }] }, { ...saved, legs: [{ darts: [], winner: 7 }] }, { ...saved, legs: 'x' }];
+  assert.deepEqual(parseHistory(JSON.stringify(bad)), []);
 });

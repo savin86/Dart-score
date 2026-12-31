@@ -4,9 +4,10 @@ The app does not need this file. Use it only to change the words.
 Voice model: Kokoro v0.19 (Apache License 2.0), file kokoro-en-v0_19.tar.bz2 from
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
 Install: pip install "sherpa-onnx<2" numpy
-Use: python tools/make-voice.py <folder of the model>
+Use: python tools/make-voice.py <folder of the model> [--all]
+It makes only the clips that are absent. With --all, it makes all clips again.
 """
-import json, os, sys
+import json, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
@@ -14,7 +15,7 @@ SPEAKER = 1  # The clearest voice for one-word clips
 RATE = 16000
 ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
 TENS = '- - twenty thirty forty fifty sixty seventy eighty ninety'.split()
-PHRASES = ['miss', 'bull', 'bust', 'no score', 'you need', 'next player', 'the game is won', 'points', 'no hit', 'now a killer',
+PHRASES = ['miss', 'bull', 'bust', 'no score', 'you need', 'next player', 'the game is won', 'the leg is won', 'the match is won', 'points', 'no hit', 'now a killer',
            'out', 'hit bull', 'speech in silent mode is on', 'speech is on']
 
 
@@ -86,13 +87,19 @@ def mulaw(x):
 
 
 if __name__ == '__main__':
-    model, items = sys.argv[1], list(clips().items())
+    model, root = sys.argv[1], os.path.join(os.path.dirname(__file__), '..')
+    index, data = {}, bytearray()
+    if '--all' not in sys.argv:
+        with open(os.path.join(root, 'voice-index.js')) as f:
+            index = json.loads(re.search(r'CLIPS = (.*);', f.read())[1])
+        with open(os.path.join(root, 'voice.bin'), 'rb') as f:
+            data = bytearray(f.read())
+    items = [item for item in clips().items() if item[0] not in index]
     jobs = min(4, os.cpu_count() or 1)
     recorded = {}
     with ProcessPoolExecutor(jobs) as pool:
         for part in pool.map(speak, [model] * jobs, [items[i::jobs] for i in range(jobs)]):
             recorded.update(part)
-    root, index, data = os.path.join(os.path.dirname(__file__), '..'), {}, bytearray()
     for key, _ in items:
         clip = mulaw(tidy(resample(*recorded[key]))).tobytes()
         index[key] = [len(data), len(clip)]

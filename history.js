@@ -1,6 +1,7 @@
 // History, statistics and backup. No screen code here, so it can be tested.
-import { value, isBust, average } from './rules.js';
+import { value, isBust, average, orderFrom } from './rules.js';
 import { suggest } from './finish.js';
+import { allLegs, firstOrder } from './match.js';
 import { MAX_PLAYERS, START_SCORES, parse } from './store.js';
 
 export const TITLES = { x01: '301 and 501', clock: 'Around the Clock', cricket: 'Cricket', killer: 'Killer' };
@@ -15,6 +16,21 @@ function isDart(code) {
 }
 
 export function makeRecord(modeId, game, winner, date) {
+  if (game.bestOf > 1) {
+    // One record for the match. The players are in the order of leg 1.
+    const legs = allLegs(game, winner);
+    return {
+      id: game.id,
+      mode: modeId,
+      date,
+      players: firstOrder(game).map(p => ({ ...p })),
+      options: { ...game.options },
+      darts: [],
+      winner: legs.at(-1).winner,
+      bestOf: game.bestOf,
+      legs: legs.map(leg => ({ darts: leg.darts.map(encode), winner: leg.winner })),
+    };
+  }
   return {
     id: game.id,
     mode: modeId,
@@ -32,7 +48,11 @@ function cleanRecord(r) {
   if (!Array.isArray(r.players) || !r.players.length || r.players.length > MAX_PLAYERS) return null;
   if (!r.players.every(p => p && typeof p.name === 'string' && p.name.trim())) return null;
   if (!Array.isArray(r.darts) || !r.darts.every(isDart)) return null;
-  if (!Number.isInteger(r.winner) || r.winner < 0 || r.winner >= r.players.length) return null;
+  const isPlayer = i => Number.isInteger(i) && i >= 0 && i < r.players.length;
+  if (!isPlayer(r.winner)) return null;
+  const isMatch = r.legs !== undefined;
+  if (isMatch && (r.mode !== 'x01' || ![3, 5].includes(r.bestOf) || !Array.isArray(r.legs) || !r.legs.length
+    || !r.legs.every(leg => leg && isPlayer(leg.winner) && Array.isArray(leg.darts) && leg.darts.every(isDart)))) return null;
   return {
     id: String(r.id),
     mode: r.mode,
@@ -47,6 +67,7 @@ function cleanRecord(r) {
     options: r.options && typeof r.options === 'object' ? { ...r.options } : {},
     darts: [...r.darts],
     winner: r.winner,
+    ...(isMatch ? { bestOf: r.bestOf, legs: r.legs.map(leg => ({ darts: [...leg.darts], winner: leg.winner })) } : {}),
   };
 }
 
@@ -63,9 +84,26 @@ export function parseHistory(text) {
   try { return cleanHistory(JSON.parse(text)); } catch { return []; }
 }
 
-// The 301/501 numbers of one game for each player.
-// tries = darts at a finish: the best finish was one dart, or the dart was the finish.
+// Legs won by each player of a match.
+export const legsWon = record => record.players.map((_, i) => record.legs.filter(leg => leg.winner === i).length);
+
+// The 301/501 numbers of a game, or of all legs of a match, for each player.
 export function x01Numbers(record) {
+  if (!record.legs) return legNumbers(record);
+  const count = record.players.length;
+  const total = record.players.map(() => ({ darts: 0, points: 0, high: 0, tries: 0, finishes: 0 }));
+  record.legs.forEach((leg, k) => {
+    legNumbers({ players: orderFrom(record.players, k % count), darts: leg.darts }).forEach((x, i) => {
+      const t = total[(i + k) % count];
+      for (const name of ['darts', 'points', 'tries', 'finishes']) t[name] += x[name];
+      t.high = Math.max(t.high, x.high);
+    });
+  });
+  return total;
+}
+
+// tries = darts at a finish: the best finish was one dart, or the dart was the finish.
+function legNumbers(record) {
   const result = record.players.map(() => ({ darts: 0, points: 0, high: 0, tries: 0, finishes: 0 }));
   const left = record.players.map(p => p.start);
   let current = 0, thrown = 0, atStart = left[0];

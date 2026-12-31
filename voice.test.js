@@ -22,7 +22,7 @@ test('the recorded voice can say each text of the app', () => {
   for (let n = 0; n <= 9; n++) complete(`${n} ${n === 1 ? 'mark' : 'marks'}, 180 points.`);
   for (let n = 0; n <= 3; n++) complete(`${n} ${n === 1 ? 'hit' : 'hits'}. Hit Bull`);
   for (let n = 1; n <= 3; n++) complete(`now a killer, removed ${n} ${n === 1 ? 'life' : 'lives'}, lost ${n} ${n === 1 ? 'life' : 'lives'}, out.`);
-  for (const text of ['Bust.', 'No score.', 'The game is won.', 'Speech in silent mode is on', 'Speech is on']) complete(text);
+  for (const text of ['Bust.', 'No score.', 'The game is won.', 'The leg is won.', 'The match is won.', 'Speech in silent mode is on', 'Speech is on']) complete(text);
 });
 
 test('full phrases and long numbers', () => {

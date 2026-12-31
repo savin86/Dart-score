@@ -1,6 +1,6 @@
 // History screen, statistics and backup buttons.
 import { confirmTap } from './confirm.js';
-import { TITLES, makeRecord, parseHistory, statistics, makeBackup, readBackup, mergeBackup } from './history.js';
+import { TITLES, legsWon, makeRecord, parseHistory, statistics, makeBackup, readBackup, mergeBackup } from './history.js';
 
 const KEY = 'dart-score:history';
 const PAGE = 20;
@@ -54,7 +54,9 @@ function gameCard(r) {
     el('div', { className: 'head' }, el('h2', { textContent: TITLES[r.mode] }), remove),
     el('p', { className: 'note', textContent: dateText(r.date) }),
     el('p', { className: 'result', textContent: `Winner: ${r.players[r.winner].name}` }),
-    el('p', { className: 'note', textContent: `Players: ${r.players.map(p => p.name).join(', ')}` }));
+    el('p', { className: 'note', textContent: r.legs
+      ? `Best of ${r.bestOf}. Legs: ${legsWon(r).map((n, i) => `${r.players[i].name} ${n}`).join(', ')}`
+      : `Players: ${r.players.map(p => p.name).join(', ')}` }));
 }
 
 export function drawHistory() {

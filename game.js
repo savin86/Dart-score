@@ -6,6 +6,7 @@ import { replayKiller } from './killer.js';
 import { suggest, setUp } from './finish.js';
 import { say, sayRecorded, hush } from './device.js';
 import { confirmTap, disarm } from './confirm.js';
+import { standing, nextLeg, previousLeg, newMatch, legResults } from './match.js';
 import { TITLES } from './history.js';
 import { addGame, removeGame } from './history-view.js';
 
@@ -26,9 +27,16 @@ function nextDarts(g) {
   return advice ? [advice.dart] : finish(g);
 }
 
+const matchWinner = g => standing(game, g.winner).winner;
+
 // The two lines of the guidance panel for 301 and 501.
 function guidance(g) {
-  if (g.winner !== null) return { name: game.players[g.winner].name, text: 'wins!', advice: '' };
+  if (g.winner !== null) {
+    const { name } = game.players[g.winner];
+    if (game.bestOf === 1) return { name, text: 'wins!', advice: '' };
+    if (matchWinner(g) !== null) return { name, text: 'wins the match!', advice: '' };
+    return { name, text: 'wins the leg!', advice: 'Tap "Next leg" to continue.' };
+  }
   const darts = finish(g), prepare = preparation(g);
   let advice = '';
   if (darts) advice = `Finish: ${darts.map(label).join(', ')}`;
@@ -46,12 +54,13 @@ const MODES = {
     about: p => p.name,
     playerFields: true,
     askStarter: true,
+    matchPlay: true,
     score: (g, i) => g.left[i],
     total: g => g.turn.reduce((sum, d) => sum + value(d), 0),
     guide: guidance,
     targets: g => nextDarts(g)?.slice(0, 1) ?? null,
     hint: nextDarts,
-    average: (g, i) => average(game.players[i].start - g.left[i], g.thrown[i]),
+    points: (g, i, player) => player.start - g.left[i],
     lastText: last => last.bust ? 'Bust' : last.score,
     sayResult: last => last.bust ? 'Bust' : last.score || 'No score',
     sayNext: g => `You need ${g.left[g.current]}.`,
@@ -124,7 +133,7 @@ const newId = () => String(Date.now());
 function load() {
   try {
     const g = JSON.parse(localStorage.getItem(mode.key));
-    if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return { ...g, options: g.options ?? {}, id: g.id ?? newId() };
+    if (g && Array.isArray(g.players) && g.players.length && Array.isArray(g.darts)) return { ...g, options: g.options ?? {}, id: g.id ?? newId(), bestOf: g.bestOf ?? 1, legs: g.legs ?? [] };
   } catch {}
   return null;
 }
@@ -170,7 +179,8 @@ function add(dart) {
   store();
   draw();
   const { winner } = mode.replay(game.players, game.darts, game.options);
-  if (winner !== null && !addGame(mode.id, game, winner)) {
+  // A match goes into the history when it is complete.
+  if (winner !== null && standing(game, winner).winner !== null && !addGame(mode.id, game, winner)) {
     ($('message').querySelector('.advice') ?? $('message')).append(' The iPhone did not save the game in the history.');
   }
   if (settings.speech) announce(dart);
@@ -178,8 +188,13 @@ function add(dart) {
 
 // Speak each dart. At the end of a turn, also speak the result and the next player.
 function announce(dart) {
-  if (settings.silentMode) sayRecorded(speechText(dart, () => 'Next player.', () => 'The game is won.'));
-  else say(speechText(dart, name => `Next: ${name}.`, name => `${name} wins!`));
+  if (settings.silentMode) sayRecorded(speechText(dart, () => 'Next player.', () => `The ${winKind()} is won.`));
+  else say(speechText(dart, name => `Next: ${name}.`, name => winKind() === 'game' ? `${name} wins!` : `${name} wins the ${winKind()}!`));
+}
+
+function winKind() {
+  if (game.bestOf === 1) return 'game';
+  return matchWinner(mode.replay(game.players, game.darts, game.options)) === null ? 'leg' : 'match';
 }
 
 // Speak at the start of a 301 or 501 game.
@@ -211,10 +226,17 @@ function span(className, textContent) {
 function lastTurn(g, i) {
   const last = g.lasts[i];
   const lines = [span('last', `Last: ${last ? (mode.lastText ?? mode.result)(last) : '–'}`)];
-  // After a win, also show the numbers of the game.
+  if (game.bestOf > 1) lines.unshift(span('last legs', `Legs: ${standing(game, g.winner).wins[i]}`));
+  // After a win, also show the numbers of the game. At the end of a match, they are for all legs.
   if (g.winner !== null) {
-    if (mode.average) lines.push(span('last', `Average: ${mode.average(g, i)?.toFixed(1) ?? '–'}`));
-    lines.push(span('last', `Darts: ${g.thrown[i]}`));
+    const results = matchWinner(g) === null ? [{ g, i }] : legResults(game, (players, darts) => mode.replay(players, darts, game.options))[i];
+    const sum = number => results.reduce((total, r) => total + number(r), 0);
+    const darts = sum(r => r.g.thrown[r.i]);
+    if (mode.points) {
+      const points = sum(r => mode.points(r.g, r.i, game.players[i]));
+      lines.push(span('last', `Average: ${average(points, darts)?.toFixed(1) ?? '–'}`));
+    }
+    lines.push(span('last', `Darts: ${darts}`));
   }
   return lines;
 }
@@ -302,6 +324,8 @@ function drawMessage(g) {
   panel.textContent = message;
 }
 
+const title = () => game.bestOf > 1 ? `Best of ${game.bestOf}, leg ${game.legs.length + 1}` : mode.title;
+
 function draw() {
   const g = mode.replay(game.players, game.darts, game.options);
   $('scores').replaceChildren(...(mode.drawScores ?? drawBoxes)(g));
@@ -320,7 +344,9 @@ function draw() {
   for (const path of $('board').querySelectorAll('path')) path.classList.toggle('target', Boolean(aim?.some(t => t.n === Number(path.dataset.n) && (!t.m || t.m === Number(path.dataset.m)))));
   $('miss').hidden = g.winner !== null;
   $('again').hidden = g.winner === null;
-  $('undo').disabled = !game.darts.length;
+  $('again').textContent = g.winner !== null && matchWinner(g) === null ? 'Next leg' : 'Play again';
+  // At the start of a leg, Undo goes back to the leg before it.
+  $('undo').disabled = !game.darts.length && !game.legs.length;
 }
 
 export function initGames(state, showView, playerFields) {
@@ -358,6 +384,7 @@ export function initGames(state, showView, playerFields) {
     $('start').disabled = !state.players.length;
     $('setup-note').textContent = state.players.length ? mode.note?.(state.settings) ?? '' : 'Add players first, on the Players screen.';
     $('resume').hidden = !game;
+    $('match-row').hidden = !mode.matchPlay || !state.players.length;
     disarm($('start'));
   };
 
@@ -385,15 +412,15 @@ export function initGames(state, showView, playerFields) {
       if (same) { $('setup-note').textContent = `Two players have the number ${same.number}. Select a different number.`; return; }
     }
     // A second tap is necessary before an unfinished game is replaced.
-    if (game?.darts.length && mode.replay(game.players, game.darts, game.options).winner === null
+    if (game && (game.darts.length || game.legs.length) && matchWinner(mode.replay(game.players, game.darts, game.options)) === null
       && !confirmTap($('start'), 'Tap again to replace the last game')) return;
     if (mode.askStarter && players.length > 1) askStarter(players);
     else begin(players);
   });
 
   const begin = players => {
-    game = { id: newId(), players, darts: [], options: mode.options?.(state.settings) };
-    store(); draw(); show('game', mode.title); showActive();
+    game = { id: newId(), players, darts: [], options: mode.options?.(state.settings), bestOf: mode.matchPlay ? Number($('best-of').value) : 1, legs: [] };
+    store(); draw(); show('game', title()); showActive();
     if (mode.askStarter) sayStart();
   };
 
@@ -427,9 +454,19 @@ export function initGames(state, showView, playerFields) {
     flip ??= Math.floor(Math.random() * ready.length);
     showMethod('by-coin', `${ready[flip].name} starts`, [button('Start game', () => begin(orderFrom(ready, flip)))]);
   });
-  $('resume').addEventListener('click', () => { draw(); show('game', mode.title); showActive(); });
+  $('resume').addEventListener('click', () => { draw(); show('game', title()); showActive(); });
   $('miss').addEventListener('click', () => add({ n: 0, m: 1 }));
-  $('undo').addEventListener('click', () => { hush(); removeGame(game.id); game.darts.pop(); store(); draw(); });
-  $('again').addEventListener('click', () => { game.id = newId(); game.darts = []; game.players.push(game.players.shift()); store(); draw(); if (mode.askStarter) sayStart(); });
+  $('undo').addEventListener('click', () => {
+    hush();
+    if (game.darts.length) { removeGame(game.id); game.darts.pop(); }
+    else game = previousLeg(game);
+    store(); draw(); $('title').textContent = title();
+  });
+  $('again').addEventListener('click', () => {
+    const g = mode.replay(game.players, game.darts, game.options);
+    game = matchWinner(g) === null ? nextLeg(game, g.winner) : newMatch(game, newId());
+    store(); draw(); $('title').textContent = title();
+    if (mode.askStarter) sayStart();
+  });
   $('leave').addEventListener('click', () => { hush(); show('games'); });
 }
